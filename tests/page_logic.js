@@ -116,6 +116,12 @@ check('memory near the limit: only after 30 s of readings, and gone when it drop
   eq(page('nearLimit()'), [], 'no limit:');
 });
 
+check('healthTag names the state in its title too', () => {
+  const tag = page(`healthTag('unhealthy')`);
+  if (!tag.includes('title="Healthcheck: unhealthy"') || !tag.includes('t-bad')) throw new Error(tag);
+  eq(page(`healthTag('')`), '');
+});
+
 check('restartTag: nothing, a count, a loop, out of memory', () => {
   eq(page(`restartTag({ restarts: 0 })`), '');
   const count = page(`restartTag({ restarts: 2, looping: false })`);
