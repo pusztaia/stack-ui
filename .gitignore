@@ -5,3 +5,5 @@ __pycache__/
 settings.json
 # a local folder of your own stacks (e.g. deployed with the client): never committed
 /stacks/
+# the code graph of the code-graph skill (built locally)
+.code-graph/
