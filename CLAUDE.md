@@ -51,12 +51,16 @@ Rules the code relies on:
 - **Routes** are lines of `ROUTES` in `server.py`; `page_only=True` keeps the scripts' API token out (settings,
   schedule, backup, the automatic-update switches). `tests/test_routes.py` lists them.
 - Every change of Podman state holds the one change lock (`core.operation`); a second one gets 409 at once.
+- **Copies outside the package:** `client/stack-ui-client.py` keeps its own file rules (`tests/test_client.py` keeps
+  them equal); `stacks/stack-ui/install-stack-ui.py` signs in through `/login` to make the API token. A change to
+  either reaches them too.
 
 ## Tests
 
 ```bash
 python -m unittest discover -s tests          # the whole suite, about 2.5 minutes on Windows and 1 minute on Linux; read the Ran / OK lines
 python -m unittest tests.test_backup          # one module
+python -m ruff check .                         # the linter CI runs first (ruff.toml; `pip install -r requirements-dev.txt`): run it before a commit
 ```
 
 - Run the whole suite after every change and again after a version bump, on Windows **and** on Linux (WSL: copy
@@ -83,6 +87,9 @@ python -m unittest tests.test_backup          # one module
 - The page: `tests/test_page.py` checks strings in it; check its script with `node --check`; look at a change in
   the browser with a mock demo (a small script that starts `server.Handler` on the mock libpod). A click on a
   download button in the browser pane saves a real file into the owner's Downloads folder: delete it afterwards.
+- The page's colours are tokens on `:root` and `:root[data-theme="light"]`; `tests/test_page.py` computes the light
+  theme's state-tag contrast (4.5:1). The mock demo: `tests/mock_libpod.MockPodman` + `lifecycle.deploy(..., pull=False)`,
+  `Config.password_hash = ''`, `registry.updates` patched for the image column.
 
 ## Release
 
