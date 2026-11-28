@@ -143,7 +143,7 @@ class PageTest(Base):
         for name in ('ok', 'warn', 'bad', 'idle'):
             fg = rgb(var[name])
             r, g, b, a = re.match(r'rgba\((\d+), (\d+), (\d+), ([.\d]+)\)', var[f'{name}-soft']).groups()
-            bg = [float(a) * int(x) + (1 - float(a)) * y for x, y in zip((r, g, b), panel)]
+            bg = [float(a) * int(x) + (1 - float(a)) * y for x, y in zip((r, g, b), panel, strict=True)]
             hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
             self.assertGreaterEqual((hi + 0.05) / (lo + 0.05), 4.5, name)
 
