@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.52
 
 - *Stacks.* A container's health tag ("unhealthy", "starting", "healthy") and its restart tags are never cut any
   more: a long container name beside them wraps instead (the tag read "unhealt…" just where it mattered). Its
