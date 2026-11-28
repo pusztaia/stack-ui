@@ -28,7 +28,7 @@
     --nav: #e8edf1; --bg: #f4f6f8; --panel: #ffffff; --hover: #e8eff5; --line: #cfd9e2; --line-soft: #e5ebf0;
     --text: #0f1c27; --muted: #4a5d6c; --faint: #66798a;
     --accent: #0369a1; --accent-strong: #075985; --accent-soft: rgba(3, 105, 161, .09); --accent-text: #ffffff;
-    --ok: #15803d; --ok-soft: rgba(21, 128, 61, .1); --warn: #a16207; --warn-soft: rgba(161, 98, 7, .1);
+    --ok: #0f6b33; --ok-soft: rgba(15, 107, 51, .1); --warn: #8a5300; --warn-soft: rgba(138, 83, 0, .1);
     --bad: #b91c1c; --bad-soft: rgba(185, 28, 28, .08); --idle: #55677a; --idle-soft: rgba(85, 103, 122, .11);
     --code: #eef2f5; --add: #166534; --add-bg: #dcfce7; --del: #991b1b; --del-bg: #fee2e2;
     --bad-text: #ffffff; --hunk: #075985; --shadow: 0 14px 34px rgba(15, 30, 45, .16);
@@ -163,6 +163,8 @@
   .sec-title { margin: 22px 0 8px; font: 600 11.5px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
   a.tag { text-decoration: none; }
   .table .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  /* a health / restart tag is never cut ("unhealthy" matters most): the container's name beside it wraps instead */
+  .table .tag.hl { flex-shrink: 0; max-width: none; overflow: visible; }
 
   /* selection bar */
   .selbar { position: sticky; bottom: 18px; display: flex; gap: 10px; align-items: center; width: fit-content;
@@ -939,7 +941,7 @@ function rowActions(s) {
 // libpod's container list gives the healthcheck's state as Status (empty without a healthcheck)
 function healthTag(status) {
   const cls = { healthy: 't-ok', unhealthy: 't-bad', starting: 't-warn' }[status];
-  return cls ? `<span class="tag hl ${cls}" title="Healthcheck">${status}</span>` : '';
+  return cls ? `<span class="tag hl ${cls}" title="Healthcheck: ${status}">${status}</span>` : '';
 }
 // how often the restart policy started the container again; red "Restart loop" when it keeps crashing (see health.py)
 function restartTag(c) {

@@ -1,3 +1,4 @@
+import re
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -114,6 +115,37 @@ class PageTest(Base):
         self.assertIn('.stacks .c-name { grid-area: name; }', page)
         self.assertNotRegex(page, r'\n\s*\.c-(sel|state|name|cont|drift|img|act|mem) \{ grid-area')
         self.assertIn('title="${esc(c.stack)}"', page)
+
+    def test_a_health_tag_is_never_cut(self):
+        """"unhealthy" is the state that matters most: a long container name wraps instead of cutting its tag."""
+        with urllib.request.urlopen(self.base + '/', timeout=10) as r:
+            page = r.read().decode('utf-8')
+        rule = re.search(r'\.table \.tag\.hl \{([^}]*)\}', page)
+        self.assertIsNotNone(rule, 'no rule that keeps a health tag whole')
+        for want in ('flex-shrink: 0', 'max-width: none', 'overflow: visible'):
+            self.assertIn(want, rule.group(1))
+
+    def test_the_light_theme_state_tags_are_readable(self):
+        """WCAG AA: small text needs 4.5:1, the tag's text on its own tinted background over the white panel."""
+        css = (srv.HERE / 'page.html').read_text(encoding='utf-8')
+        light = re.search(r':root\[data-theme="light"\] \{([^}]*)\}', css).group(1)
+        var = dict(re.findall(r'--([a-z-]+):\s*([^;]+);', light))
+
+        def rgb(text):
+            return [int(text.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
+
+        def lum(c):
+            c = [x / 255 for x in c]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+        panel = rgb(var['panel'])
+        for name in ('ok', 'warn', 'bad', 'idle'):
+            fg = rgb(var[name])
+            r, g, b, a = re.match(r'rgba\((\d+), (\d+), (\d+), ([.\d]+)\)', var[f'{name}-soft']).groups()
+            bg = [float(a) * int(x) + (1 - float(a)) * y for x, y in zip((r, g, b), panel)]
+            hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+            self.assertGreaterEqual((hi + 0.05) / (lo + 0.05), 4.5, name)
 
     def test_a_failed_image_check_names_the_stack_and_the_reason(self):
         """The toast names each stack whose registry could not be asked and why; the stack's Summary shows the reason

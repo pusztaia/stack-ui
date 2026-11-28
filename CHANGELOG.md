@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Stacks.* A container's health tag ("unhealthy", "starting", "healthy") and its restart tags are never cut any
+  more: a long container name beside them wraps instead (the tag read "unhealt…" just where it mattered). Its
+  tooltip names the state ("Healthcheck: unhealthy").
+- *Light theme.* The green and amber state tags are darker (#0f6b33, #8a5300): they were 4.4:1 against their
+  tinted background, below the 4.5:1 small text needs (WCAG AA). A test computes the contrast of every state tag.
+
 ## 1.0.51
 
 - *Sign-in.* A user name besides the password: with `STACK_UI_USERNAME` set the sign-in page asks for it, and a
