@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Activity.* Sign-ins are kept apart when the log is cut back: the newest 200 of them, besides the newest 2000
+  changes and warnings. Anyone who reaches the sign-in page writes a line per wrong password (some 1440 a day from
+  one address), which could push every change out of the log in a day and a half.
+- *Installer.* `tools/install-pi.py` reads the uploaded script's name from the last line ssh prints: a login shell
+  that prints its own text first no longer stops the install.
+
 ## 1.0.54
 
 - *Stacks on a phone.* Under 760 px the stop / restart / more buttons go under the stack's name instead of beside

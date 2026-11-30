@@ -179,6 +179,11 @@ class InstallPiTest(Base):
         self.assertIn('bash /tmp/stack-ui-install.Ab12Cd;', run[-1])
         self.assertIn('rm -f /tmp/stack-ui-install.Ab12Cd;', run[-1])
 
+    def test_what_the_login_shell_prints_before_the_file_name_is_passed_over(self):
+        rc, (upload, run) = self.ssh_calls(b'Welcome to the Pi\n/tmp/stack-ui-install.Ab12Cd\n')
+        self.assertEqual(rc, 0)
+        self.assertIn('bash /tmp/stack-ui-install.Ab12Cd;', run[-1])
+
     def test_an_odd_file_name_from_the_host_runs_nothing(self):
         rc, calls = self.ssh_calls(b'/tmp/x; rm -rf ~\n')
         self.assertEqual(rc, 1)
