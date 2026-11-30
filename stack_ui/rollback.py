@@ -6,8 +6,6 @@ The point is kept in the page's own data folder, STACK_UI_DATA/rollback/<stack>/
 container that mounts its stack's folder could otherwise plant or change one, and the page acts on a point as root
 (it writes files, gives image names away, recreates containers). Nothing in a stack's folder is read as a point.
 See docs/superpowers/specs/2026-11-12-rollback-design.md."""
-from __future__ import annotations
-
 import difflib
 import json
 import os
@@ -89,8 +87,8 @@ def write_point(folder: Path, point: dict) -> None:
     new.mkdir()                          # (fails when something is there again: nothing is written into it)
     (new / 'files').mkdir()
     for fname, text in point['files'].items():
-        st.write_lf(new / 'files' / fname, text)
-    st.write_lf(new / POINT_FILE, record_of(point))
+        (new / 'files' / fname).write_text(text, encoding='utf-8', newline='\n')
+    (new / POINT_FILE).write_text(record_of(point), encoding='utf-8', newline='\n')
     shutil.rmtree(final, ignore_errors=True)
     os.replace(new, final)
 
@@ -157,7 +155,7 @@ def settle(folder: Path) -> None:
         return
     del point['pending']
     try:
-        st.write_lf(point_dir(folder) / POINT_FILE, record_of(point))
+        (point_dir(folder) / POINT_FILE).write_text(record_of(point), encoding='utf-8', newline='\n')
     except OSError:
         pass
 

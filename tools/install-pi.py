@@ -32,7 +32,7 @@ import subprocess
 import sys
 
 ITERATIONS = 600_000
-REMOTE_SCRIPT = '/tmp/stack-ui-install.sh'
+REMOTE_SCRIPT = re.compile(r'^/tmp/stack-ui-install\.[A-Za-z0-9]{6,}$')   # what mktemp names the uploaded script
 TARGET = re.compile(r'^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$')
 IMAGE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}$')
 HOSTS = re.compile(r'^[A-Za-z0-9._:,\[\]-]+$')
@@ -378,10 +378,11 @@ def ask_password() -> str:
         print('The two entries differ.')
 
 
-def run_ssh(args, remote_args: list[str], stdin: str | None = None, tty: bool = False) -> int:
+def run_ssh(args, remote_args: list[str], stdin: str | None = None, tty: bool = False) -> subprocess.CompletedProcess:
+    """stdout is read (bytes) unless tty: then the terminal shows it."""
     cmd = ['ssh', '-o', 'ServerAliveInterval=30', *(['-t'] if tty else []), args.target, *remote_args]
     data = stdin.encode('utf-8') if stdin is not None else None   # bytes: text mode would send \r\n on Windows
-    return subprocess.run(cmd, input=data, check=False).returncode
+    return subprocess.run(cmd, input=data, check=False, stdout=None if tty else subprocess.PIPE)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -415,11 +416,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     script = build_remote_script(args, hash_password(password) if password else '', compose)
     print('\nUploading the script (ssh may ask for the host password) ...')
-    if run_ssh(args, [f'umask 077; cat > {REMOTE_SCRIPT}'], stdin=script):
-        print('ERROR: could not reach the host', file=sys.stderr)
+    # a new file only this user can read (it holds the password hash), never a fixed name in the shared /tmp
+    upload = run_ssh(args, ['umask 077; f=$(mktemp /tmp/stack-ui-install.XXXXXXXX) && cat > "$f" && echo "$f"'],
+                     stdin=script)
+    remote = (upload.stdout or b'').decode('utf-8', 'replace').strip()
+    if upload.returncode or not REMOTE_SCRIPT.match(remote):
+        print('ERROR: could not upload the script to the host', file=sys.stderr)
         return 1
     print('Running it (ssh may ask again; sudo asks for the host password) ...')
-    return run_ssh(args, [f'bash {REMOTE_SCRIPT}; rc=$?; rm -f {REMOTE_SCRIPT}; exit $rc'], tty=True)
+    return run_ssh(args, [f'bash {remote}; rc=$?; rm -f {remote}; exit $rc'], tty=True).returncode
 
 
 if __name__ == '__main__':

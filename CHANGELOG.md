@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- *Installer.* `tools/install-pi.py` uploads its script into a new file that `mktemp` names (mode 0600), no longer
+  to the fixed `/tmp/stack-ui-install.sh`: another user of the host could have put a file or link there first.
+- *Tests.* The escape test also fills the daily check's runs and alerts, the update check's messages and the
+  running change's bar with hostile text, and the page now polls in it (the bars were never drawn there).
+- *Code.* One `cname` (podman_api) and one `stack_label` (stacks) instead of three copies; `write_lf` and the
+  `from __future__` lines of the package and the tests are gone (Python 3.14).
+
 ## 1.0.52
 
 - *Stacks.* A container's health tag ("unhealthy", "starting", "healthy") and its restart tags are never cut any

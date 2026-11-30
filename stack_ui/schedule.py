@@ -3,8 +3,6 @@ what failed, the last runs), the rule for "is it due", and the run. The state is
 folder (STACK_UI_DATA/schedule.json), never in a stack's folder. This module does not know the server: the check
 and the update of one stack are handed to it as functions.
 See docs/superpowers/specs/2026-11-13-scheduled-updates-design.md."""
-from __future__ import annotations
-
 import json
 import os
 import re

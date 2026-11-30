@@ -1,6 +1,4 @@
 """A small in-memory libpod REST API on 127.0.0.1 for the tests: never the real Podman."""
-from __future__ import annotations
-
 import hashlib
 import json
 import queue

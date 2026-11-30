@@ -1,6 +1,4 @@
 """Shared test helpers: the package on sys.path, stack folders in a temp directory, the mocks."""
-from __future__ import annotations
-
 import json
 import os
 import shlex

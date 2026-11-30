@@ -1,6 +1,4 @@
 """The settings file (the API token's hash) and the page password's hash."""
-from __future__ import annotations
-
 import base64
 import hashlib
 import hmac

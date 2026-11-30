@@ -22,6 +22,7 @@ function recorder() {
       if (key === Symbol.iterator) return function* () {};
       if (key === 'then') return undefined;
       if (key === 'length') return 0;
+      if (key === 'hidden') return false;   // document.hidden: the page polls (the running change, the alerts)
       if (key === 'insertAdjacentHTML') return (_pos, html) => { log.push({ route: current, html: String(html) }); };
       return proxy;
     },
@@ -59,6 +60,7 @@ const page = (code) => vm.runInContext(code, sandbox);
     current = route;
     sandbox.location.hash = '#/' + route;
     try { page('render()'); } catch (e) { console.error(`route ${route}: ${e.message}`); }
+    try { await page('pollOperation()'); } catch (e) { console.error(`poll on ${route}: ${e.message}`); }   // the bars on every view
     const until = Date.now() + 8000;
     if (expect) {
       while (!showsEscaped(route) && Date.now() < until) await sleep(100);

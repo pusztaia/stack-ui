@@ -1,6 +1,4 @@
 """Podman objects on their own pages: containers (and their logs), networks, volumes, secrets."""
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -26,11 +24,6 @@ LOG_LINE_MAX = 8 * 1024     # a longer log line is cut
 LOG_HEARTBEAT = 15.0        # seconds of quiet before a heartbeat line (it also finds a client that left)
 LOG_SINCE = re.compile(r'^[0-9TZ:.+-]{1,40}$')     # a time stamp, as Podman writes them
 LOG_STREAMS = threading.BoundedSemaphore(MAX_LOG_STREAMS)
-
-
-def stack_label(c: dict) -> str:
-    labels = c.get('Labels') or {}
-    return str(labels.get(st.PROJECT_LABEL) or labels.get('com.docker.compose.project') or '')
 
 
 CONTAINER_ACTIONS = ('start', 'stop', 'restart', 'remove')
@@ -61,7 +54,7 @@ def container_table() -> dict:
     rows = []
     for c in pa.containers():
         owner = next((n for n, cnames in mods if st.belongs(c, n, cnames)), '')
-        stack = owner or stack_label(c)
+        stack = owner or st.stack_label(c)
         rows.append({'name': st.cname(c), 'id': str(c.get('Id') or ''), 'state': c.get('State'),
                      'status': c.get('Status'), 'image': c.get('Image'), 'created': unix_time(c.get('Created')),
                      'stack': stack, 'ports': published_ports(c), 'inStack': bool(owner) or stack in names,

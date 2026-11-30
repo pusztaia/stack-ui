@@ -1,7 +1,5 @@
 """A stack's files on the page: reading, checking (syntax, no secret literals), saving with a history,
 uploading a new stack, the history and its restore."""
-from __future__ import annotations
-
 import difflib
 import json
 import os
@@ -285,7 +283,7 @@ def upload(data: dict) -> dict:
         tmp.mkdir(parents=True)
         st.match_owner(tmp)
         for fname, text in pkg.items():
-            st.write_lf(tmp / fname, text)
+            (tmp / fname).write_text(text, encoding='utf-8', newline='\n')
             if fname.endswith('.sh'):
                 os.chmod(tmp / fname, 0o755)
         (tmp / st.MANIFEST).write_text(json.dumps({'compose': compose, 'env': env}, indent=2) + '\n', encoding='utf-8')

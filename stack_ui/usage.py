@@ -1,6 +1,4 @@
 """Resource usage (CPU and memory of the containers and of the host) and the Health page."""
-from __future__ import annotations
-
 import os
 import re
 import threading

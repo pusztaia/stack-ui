@@ -24,8 +24,6 @@ usage (resources, health), image_ops (images), podman_objects (containers, logs,
 autoupdate (the daily check's update of a stack). A value that changes while the page runs, or that the tests set
 (core.CURRENT, core.SOURCE, core.PROTECTED, auth.SETTINGS_FILE, ...), is read through its module, never copied.
 """
-from __future__ import annotations
-
 import argparse
 import getpass
 import ipaddress

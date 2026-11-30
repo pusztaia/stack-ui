@@ -1,7 +1,5 @@
 """What the other parts share: the settings read from the environment, the one change lock and the change
 that holds it (Operation, operation(), Conflict), finding a stack, and which stacks are protected."""
-from __future__ import annotations
-
 import contextlib
 import ipaddress
 import os

@@ -2,8 +2,6 @@
 
 Everything is read from the files the kernel keeps (/sys, /proc, which inside a container show the host's values) and
 from the Podman API. A reading that is not there (no thermal zone in a virtual machine) is None: the rest still works."""
-from __future__ import annotations
-
 import os
 import shutil
 import time
@@ -194,7 +192,7 @@ def podman_info() -> dict:
         images = pa.images()
         return {'version': pa.version(),
                 'containers': {'running': sum(1 for c in containers if c.get('State') == 'running'), 'total': len(containers)},
-                'looping': [{'name': (c.get('Names') or ['?'])[0].lstrip('/'), 'restarts': restarts(c), 'oom': oom_killed(c)}
+                'looping': [{'name': pa.cname(c), 'restarts': restarts(c), 'oom': oom_killed(c)}
                             for c in containers if looping(c)],
                 'images': {'count': len(images), 'size': sum(int(i.get('Size') or 0) for i in images)}}
     except pa.PodmanError as exc:

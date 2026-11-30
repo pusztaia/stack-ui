@@ -3,8 +3,6 @@ deploy and the hashes the schedule trusts), start / stop / delete, and the roll 
 
 It sits above stacks.py (podman-compose, the files), rollback.py (the rollback point) and schedule.py (the hashes,
 the clean-up switch), so none of those has to import another one back."""
-from __future__ import annotations
-
 import os
 from pathlib import Path
 
