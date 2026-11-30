@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- *Stack files.* What a stack's folder holds is read without following a link also in its history: a link a
+  container planted in `.history/` is no version (it was listed, and Restore wrote what it pointed at, e.g. the
+  page's password hash, into the folder, where the container reads it), and a `.history` that is itself a link gets
+  no copy (a save refuses). The editor, the save preview and a version's diff read the files the same way.
+
 ## 1.0.55
 
 - *Activity.* Sign-ins are kept apart when the log is cut back: the newest 200 of them, besides the newest 2000
