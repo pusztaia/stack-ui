@@ -145,6 +145,15 @@ def clean_text(text) -> str:
     return text if text.endswith('\n') else text + '\n'
 
 
+def plain_text(path: Path, limit: int | None = None) -> str:
+    """A file of the stack's folder as text, read without following a link (a container can plant one there, and
+    the page runs as root); errors='replace': a file in another encoding opens too."""
+    data = st.read_plain(path, limit)
+    if data is None:
+        raise ValueError(f'"{path.name}" is no regular file (a link, or too large)')
+    return data.decode('utf-8', 'replace')
+
+
 def backup(path: Path) -> None:
     """Keep the file's current version in .history/ (two saves in one second keep both). The file is read through one
     open that follows no link: a container can swap it for a link after the caller looked, and what the link points
@@ -153,6 +162,8 @@ def backup(path: Path) -> None:
     if data is None:
         raise ValueError(f'"{path.name}" is no regular file (a link, or larger than {BACKUP_MAX // (1024 * 1024)} MiB): nothing was changed')
     history = path.parent / '.history'
+    if history.is_symlink():
+        raise ValueError('.history is a link: remove it on the host first (nothing was changed)')
     if not history.is_dir():
         history.mkdir()
         st.match_owner(history)
@@ -185,8 +196,8 @@ def files(name: str) -> dict:
     listing = [{'name': n, 'size': (module / n).stat().st_size, 'changed': None if d is None else bool(d['files'].get(n))}
                for n in st.stack_file_names(module, compose_file, env_file)]
     # errors='replace': a file in another encoding opens (with the replacement character), and saving it writes UTF-8
-    return {'compose': compose_file, 'composeText': (module / compose_file).read_text(encoding='utf-8', errors='replace'),
-            'env': env_file, 'envText': (module / env_file).read_text(encoding='utf-8', errors='replace') if env_file else None,
+    return {'compose': compose_file, 'composeText': plain_text(module / compose_file),
+            'env': env_file, 'envText': plain_text(module / env_file) if env_file else None,
             'stackFiles': listing}
 
 
@@ -203,7 +214,7 @@ def file_text(name: str, fname: str) -> dict:
     module, compose_file, env_file = find_module(name)
     if fname not in st.stack_file_names(module, compose_file, env_file):
         raise ValueError(f'"{fname}" is not a file of the stack {name}')
-    return {'name': fname, 'text': (module / fname).read_text(encoding='utf-8', errors='replace')}
+    return {'name': fname, 'text': plain_text(module / fname)}
 
 
 def delete_file(name: str, data: dict) -> dict:
@@ -309,7 +320,7 @@ def preview_files(name: str, data: dict) -> dict:
     def udiff(fname: str | None, new: str | None) -> str:
         if not fname:
             return ''
-        old = (module / fname).read_text(encoding='utf-8', errors='replace') if (module / fname).is_file() else ''
+        old = (st.read_plain(module / fname) or b'').decode('utf-8', 'replace')   # a link shows as empty (a save refuses it)
         return '\n'.join(difflib.unified_diff(old.splitlines(), new.splitlines(), f'now: {fname}', f'new: {fname}',
                                               lineterm=''))
 
@@ -326,9 +337,9 @@ def history(name: str) -> list[dict]:
     module, compose_file, env_file = find_module(name)
     folder = module / '.history'
     found = []
-    for p in folder.iterdir() if folder.is_dir() else []:
+    for p in folder.iterdir() if folder.is_dir() and not folder.is_symlink() else []:
         m = HISTORY_NAME.match(p.name)
-        if not m or not p.is_file():
+        if not m or not st.plain_file(p):     # a planted link is no version
             continue
         fname = m.group(1)
         if fname not in (compose_file, env_file) and not st.is_stack_file_name(fname):
@@ -350,8 +361,8 @@ def history_entry(name: str, version: str) -> tuple[Path, dict]:
 def history_version(name: str, version: str) -> dict:
     """One saved version and its diff from the current file (what Restore would bring back)."""
     module, entry = history_entry(name, version)
-    text = (module / '.history' / version).read_text(encoding='utf-8')
-    current = (module / entry['file']).read_text(encoding='utf-8') if (module / entry['file']).is_file() else ''
+    text = plain_text(module / '.history' / version, BACKUP_MAX)     # read once: it can be swapped since the listing
+    current = (st.read_plain(module / entry['file']) or b'').decode('utf-8', 'replace')
     d = '\n'.join(difflib.unified_diff(current.splitlines(), text.splitlines(), f'now: {entry["file"]}', version,
                                        lineterm=''))
     return {'file': entry['file'], 'time': entry['time'], 'text': text, 'diff': d}
@@ -361,7 +372,7 @@ def restore(name: str, data: dict) -> dict:
     """Put a saved version back (checked like a save); the current file goes into .history/ first."""
     _, compose_file, env_file = find_module(name)
     module, entry = history_entry(name, str(data.get('version') or ''))
-    text = clean_text((module / '.history' / entry['version']).read_text(encoding='utf-8'))
+    text = clean_text(plain_text(module / '.history' / entry['version'], BACKUP_MAX))
     if entry['file'] == compose_file:
         check_compose(text)
     elif entry['file'] == env_file:

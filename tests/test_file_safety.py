@@ -65,6 +65,52 @@ class TempNameLinkTest(Base):
             self.assertTrue(os.access(self.folder / 'run.sh', os.X_OK), 'a .sh file is executable')
 
 
+class HistoryLinkTest(Base):
+    """A container that mounts its stack's folder can plant links in .history/ (or make .history itself one): a planted
+    "version" that points at the page's password hash would be written into the folder by Restore, where the
+    container reads it. The page reads what is in that folder without following a link."""
+
+    def setUp(self):
+        super().setUp()
+        self.ui = fresh_server()
+        self.folder = make_stack(self.stacks, 'web', compose_yaml('web'))
+        (self.folder / 'notes.md').write_bytes(b'notes\n')
+        self.outside = self.tmp / 'outside'
+        self.outside.mkdir()
+        self.secret = self.outside / 'stack-ui-password'
+        self.secret.write_bytes(b'pbkdf2_sha256$600000$SECRET\n')
+
+    def test_a_planted_version_is_not_listed_shown_or_restored(self):
+        (self.folder / '.history').mkdir()
+        version = 'notes.md.20991231T000000Z'
+        link(self.secret, self.folder / '.history' / version)
+        self.assertEqual(self.ui.stackfiles.history('web'), [])
+        for call in (lambda: self.ui.stackfiles.history_version('web', version),
+                     lambda: self.ui.stackfiles.restore('web', {'version': version})):
+            with self.assertRaises(ValueError):
+                call()
+        self.assertEqual((self.folder / 'notes.md').read_bytes(), b'notes\n')
+
+    def test_a_history_folder_that_is_a_link_gets_nothing(self):
+        link(self.outside, self.folder / '.history')
+        with self.assertRaises(ValueError):
+            self.ui.save_files('web', {'composeText': compose_yaml('web'), 'envText': 'TZ=UTC\n',
+                                       'files': {'notes.md': 'changed\n'}})
+        self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ['stack-ui-password'], 'a copy went outside')
+        self.assertEqual(self.ui.stackfiles.history('web'), [])
+
+    def test_the_editor_and_the_preview_do_not_show_what_a_link_points_at(self):
+        # discover() leaves out a stack whose env file is a link: the container swaps it in after that look
+        found = self.ui.core.find_module('web')
+        self.patch(self.ui.stackfiles, 'find_module', lambda name: found)
+        (self.folder / '.env').unlink()
+        link(self.secret, self.folder / '.env')
+        with self.assertRaises(ValueError):
+            self.ui.stackfiles.files('web')
+        preview = self.ui.stackfiles.preview_files('web', {'composeText': compose_yaml('web'), 'envText': 'TZ=UTC\n'})
+        self.assertNotIn('SECRET', json.dumps(preview))
+
+
 class NotUtf8Test(Base):
     """One stack whose compose file is Windows-1250 text must not take the others down with it."""
 
