@@ -131,6 +131,7 @@
   .name { color: var(--text); font: 600 13px var(--mono); text-decoration: none; overflow-wrap: anywhere; }
   a.name:hover { color: var(--accent); }
   .files { color: var(--faint); font: 11.5px var(--mono); overflow-wrap: anywhere; }
+  .stacks .files { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* "compose.y / aml" read badly */
   .c-cont { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
   .c-act { display: flex; gap: 2px; justify-content: flex-end; }
   .r { text-align: right; }
@@ -285,7 +286,8 @@
     .head-actions { width: 100%; }
     .table .th { display: none; }
     .stacks .tr { grid-template-columns: 22px 30px minmax(0, 1fr) auto;
-                  grid-template-areas: "sel state name act" "sel state cont cont" "sel state mem mem" "sel state drift img"; gap: 6px 10px; }
+                  grid-template-areas: "sel state name name" "sel state act act" "sel state cont cont" "sel state mem mem" "sel state drift img"; gap: 6px 10px; }
+    .stacks .c-act { justify-content: flex-start; margin-left: -6px; }   /* under the name: its first icon lines up with it */
     /* the stacks list's areas only: other tables use c-name too (a named area they lack breaks their grid) */
     .stacks .c-sel { grid-area: sel; } .stacks .c-state { grid-area: state; } .stacks .c-name { grid-area: name; } .stacks .c-cont { grid-area: cont; }
     .stacks .c-drift { grid-area: drift; } .stacks .c-img { grid-area: img; justify-self: start; } .stacks .c-act { grid-area: act; } .stacks .c-mem { grid-area: mem; }

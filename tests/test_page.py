@@ -125,6 +125,19 @@ class PageTest(Base):
         for want in ('flex-shrink: 0', 'max-width: none', 'overflow: visible'):
             self.assertIn(want, rule.group(1))
 
+    def test_on_a_phone_the_stack_name_has_the_rows_width(self):
+        """Under 760 px the actions go under the name (beside it they left the name a few letters a line), and the
+        compose file's name stays on one line (it broke inside the word: "compose.y / aml")."""
+        css = (srv.HERE / 'page.html').read_text(encoding='utf-8')
+        phone = css[css.index('@media (max-width: 760px)'):]
+        areas = re.search(r'\.stacks \.tr \{[^}]*grid-template-areas:([^;]*);', phone).group(1)
+        rows = re.findall(r'"([^"]*)"', areas)
+        self.assertEqual(rows[:2], ['sel state name name', 'sel state act act'])
+        files = re.search(r'\.stacks \.files \{([^}]*)\}', css)
+        self.assertIsNotNone(files, 'no rule for the file name in the stacks list')
+        for want in ('white-space: nowrap', 'overflow: hidden', 'text-overflow: ellipsis'):
+            self.assertIn(want, files.group(1))
+
     def test_the_light_theme_state_tags_are_readable(self):
         """WCAG AA: small text needs 4.5:1, the tag's text on its own tinted background over the white panel."""
         css = (srv.HERE / 'page.html').read_text(encoding='utf-8')
