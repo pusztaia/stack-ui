@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.53
 
 - *Installer.* `tools/install-pi.py` uploads its script into a new file that `mktemp` names (mode 0600), no longer
   to the fixed `/tmp/stack-ui-install.sh`: another user of the host could have put a file or link there first.
