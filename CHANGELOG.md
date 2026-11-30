@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- *Stacks on a phone.* Under 760 px the stop / restart / more buttons go under the stack's name instead of beside
+  it: a long name took five lines of a few letters ("immich- / machine- / learning ..."), now it takes the row's
+  width. The compose file's name stays on one line (it broke inside the word: "compose.y / aml") and ends in "…"
+  when it does not fit.
+
 ## 1.0.53
 
 - *Installer.* `tools/install-pi.py` uploads its script into a new file that `mktemp` names (mode 0600), no longer
