@@ -80,6 +80,18 @@ class RecordTest(ActivityBase):
             self.act.record({'type': 'change', 'kind': 'image-pull', 'target': f'n{i}', 'result': 'ok'})
         self.assertEqual([e['target'] for e in self.entries()], ['n11', 'n10', 'n9', 'n8', 'n7'])
 
+    def test_wrong_sign_ins_never_push_the_changes_out(self):
+        """Anyone who reaches the sign-in page writes a line per wrong password: those lines are kept apart (the newest
+        KEEP_SIGN_INS), so a day of guessing cannot cut the changes out of the log."""
+        self.patch(self.act, 'KEEP', 5)
+        self.patch(self.act, 'KEEP_SIGN_INS', 2)
+        self.patch(self.act, 'TRIM_BYTES', 0)
+        self.act.record({'type': 'change', 'kind': 'deploy', 'target': 'web', 'result': 'ok'})
+        for i in range(20):
+            self.act.sign_in(f'192.0.2.{i}', 'failed')
+        self.act.record({'type': 'change', 'kind': 'deploy', 'target': 'db', 'result': 'ok'})
+        self.assertEqual([e['target'] for e in self.entries()], ['db', '192.0.2.19', '192.0.2.18', 'web'])
+
     def test_a_broken_line_or_an_unwritable_folder_breaks_nothing(self):
         self.act.record({'type': 'change', 'kind': 'image-pull', 'target': 'a', 'result': 'ok'})
         with open(self.act.path(), 'ab') as f:

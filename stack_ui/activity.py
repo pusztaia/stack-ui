@@ -23,7 +23,8 @@ from . import podman_api as pa
 from . import stacks as st
 
 FILE, WATCH_FILE = 'activity.jsonl', 'activity-watch.json'
-KEEP = 2000                # entries kept
+KEEP = 2000                # entries kept (changes and warnings)
+KEEP_SIGN_INS = 200        # sign-ins kept, apart from them
 TRIM_BYTES = 1_000_000     # the file is cut back to KEEP entries when it grows past this (an entry is ~250 bytes)
 READ_MAX = 4 * 1024 * 1024
 MESSAGE_MAX = 500
@@ -75,8 +76,21 @@ def record(entry: dict) -> None:
         print(f'activity: not written ({exc})', file=sys.stderr, flush=True)
 
 
+def _is_sign_in(line: str) -> bool:
+    try:
+        return json.loads(line).get('type') == 'login'
+    except (ValueError, AttributeError):
+        return False
+
+
 def _trim() -> None:
-    lines = path().read_text(encoding='utf-8').splitlines(keepends=True)[-KEEP:]
+    """The newest KEEP entries and, apart from them, the newest KEEP_SIGN_INS sign-ins: anyone who reaches the sign-in
+    page writes those, and they must not cut the changes out."""
+    lines = path().read_text(encoding='utf-8').splitlines(keepends=True)
+    marks = [_is_sign_in(x) for x in lines]
+    kept = (set([i for i, s in enumerate(marks) if s][-KEEP_SIGN_INS:])
+            | set([i for i, s in enumerate(marks) if not s][-KEEP:]))
+    lines = [x for i, x in enumerate(lines) if i in kept]
     tmp = path().with_name(FILE + '.new')
     tmp.write_text(''.join(lines), encoding='utf-8', newline='\n')
     os.replace(tmp, path())

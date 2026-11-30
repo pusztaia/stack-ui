@@ -419,7 +419,8 @@ def main(argv: list[str] | None = None) -> int:
     # a new file only this user can read (it holds the password hash), never a fixed name in the shared /tmp
     upload = run_ssh(args, ['umask 077; f=$(mktemp /tmp/stack-ui-install.XXXXXXXX) && cat > "$f" && echo "$f"'],
                      stdin=script)
-    remote = (upload.stdout or b'').decode('utf-8', 'replace').strip()
+    # the last line: a login shell may print its own text first
+    remote = ((upload.stdout or b'').decode('utf-8', 'replace').strip().splitlines() or [''])[-1]
     if upload.returncode or not REMOTE_SCRIPT.match(remote):
         print('ERROR: could not upload the script to the host', file=sys.stderr)
         return 1
