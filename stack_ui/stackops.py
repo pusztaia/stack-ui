@@ -1,7 +1,5 @@
 """What is done to a stack as a whole: the overview and drift, deploy, roll back, start / stop / delete,
 restart a container of it, its folder, and taking over old deploy records."""
-from __future__ import annotations
-
 import os
 import shutil
 from pathlib import Path

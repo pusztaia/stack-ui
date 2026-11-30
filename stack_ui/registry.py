@@ -1,6 +1,4 @@
 """Image updates: the registry's digest of each image tag against the one the container runs."""
-from __future__ import annotations
-
 import json
 import os
 import re

@@ -4,8 +4,6 @@ check() returns {'errors': [...], 'warnings': [...]}. An error is a deploy that 
 not exist, a host port another container holds); a warning is something likely to go wrong (an image name without a
 registry, a variable with no value). The compose file is read the way podman-compose reads it: the env file's values
 and the ${VAR:-default} forms are applied first. Anything that does not parse is left to podman-compose to report."""
-from __future__ import annotations
-
 import re
 
 import yaml
@@ -63,10 +61,6 @@ def _resolve(node, env: dict[str, str], unset: dict[str, None]):
     return node
 
 
-def _cname(c: dict) -> str:
-    return (c.get('Names') or ['?'])[0].lstrip('/')
-
-
 def _external_networks(data: dict) -> list[str]:
     declared = data.get('networks')
     names = []
@@ -110,7 +104,7 @@ def _holds(containers: list[dict]) -> list[tuple[str, int, str, str]]:
         if c.get('State') != 'running':
             continue
         for p in pa.host_ports(c):   # a range libpod merged (8764-8765) holds every port in it
-            held.append((p['host_ip'], p['host_port'], p['protocol'].lower(), _cname(c)))
+            held.append((p['host_ip'], p['host_port'], p['protocol'].lower(), pa.cname(c)))
     return held
 
 

@@ -88,6 +88,22 @@ class PageEscapeTest(Base):
     def test_what_the_server_lists_is_escaped(self):
         self.check([(r, True) for r in DATA_ROUTES] + [(r, False) for r in OTHER_ROUTES])
 
+    def test_the_schedule_the_updates_and_the_running_change_are_escaped(self):
+        p, ui = PAYLOADS, self.ui
+        bad = p['img'] + p['svg'] + p['script']
+        with ui.schedule.LOCK:   # /api/schedule (Settings) and the alert bar (/api/operation)
+            ui.schedule._state = ui.schedule.clean({
+                'runs': [{'started': bad, 'error': bad, 'checked': 1,
+                          'results': [{'stack': 'web', 'result': 'failed', 'reason': bad, 'log': [bad]}]}],
+                'alerts': [{'stack': 'web', 'at': '', 'result': 'failed', 'reason': bad}]})
+        self.patch(ui.registry, 'updates', lambda check: {'checkedAt': '2026-11-30T04:00:00+00:00', 'stacks': {
+            'web': {'status': 'unknown', 'images': [{'container': p['img'], 'image': p['svg'], 'status': 'unknown',
+                                                    'message': bad}]}}})
+        # the running change's bar; not cancellable: the stub DOM "has" a Cancel button, so a cancellable one only
+        # updates the bar's text (textContent) instead of building it
+        self.patch(ui.core, 'CURRENT', ui.core.Operation('deploy', bad))
+        self.check([('settings', True), ('stacks', True), ('stacks/web', True)])
+
     def test_podmans_error_messages_are_escaped(self):
         for method, path in (('GET', '/containers/json'), ('GET', '/images/json'), ('GET', '/networks/json')):
             self.mock.fail[(method, path)] = (500, PAYLOADS['img'] + PAYLOADS['svg'] + PAYLOADS['script'])

@@ -12,8 +12,6 @@ not in the stack's folder, which a container may mount and write). Compose
 secrets marked external are Podman secrets; a deploy refuses to start while one is missing. PODMAN_COMPOSE is
 the podman-compose command, PODMAN_PATH the podman it runs (only the bare name podman or a full path work).
 """
-from __future__ import annotations
-
 import difflib
 import hashlib
 import json
@@ -192,8 +190,13 @@ def container_names_of(folder: Path, compose_file: str) -> list[str]:
     return [] if data is None else container_names(data.decode('utf-8', 'replace'))
 
 
-def cname(c: dict) -> str:
-    return (c.get('Names') or ['?'])[0].lstrip('/')
+cname = pa.cname
+
+
+def stack_label(c: dict) -> str:
+    """The compose project a container belongs to ('' when none)."""
+    labels = c.get('Labels') or {}
+    return next((str(labels[k]) for k in (PROJECT_LABEL, 'com.docker.compose.project') if labels.get(k)), '')
 
 
 def belongs(c: dict, stack: str, names: list[str]) -> bool:
@@ -235,12 +238,6 @@ def missing_secrets(compose_text: str) -> list[str]:
 
 
 # ---------- files written as root keep the folder's owner ----------
-
-def write_lf(path: Path, text: str) -> None:
-    """Write text with LF line ends on every OS (Path.write_text writes CRLF on Windows without newline=)."""
-    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(text)
-
 
 def _is_root() -> bool:
     return hasattr(os, 'geteuid') and os.geteuid() == 0

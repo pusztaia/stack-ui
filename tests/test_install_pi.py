@@ -140,9 +140,9 @@ class InstallPiTest(Base):
     def test_hash_goes_through_stdin_only(self):
         calls = []
 
-        def fake_run(cmd, input=None, check=False):
+        def fake_run(cmd, input=None, check=False, stdout=None):
             calls.append((cmd, input))
-            return subprocess.CompletedProcess(cmd, 0)
+            return subprocess.CompletedProcess(cmd, 0, b'/tmp/stack-ui-install.Ab12Cd\n' if input else None)
         self.patch(ip.subprocess, 'run', fake_run)
         self.patch(ip.shutil, 'which', lambda _: 'ssh')
         self.patch(ip, 'ask_password', lambda: 'a-long-password')
@@ -158,6 +158,31 @@ class InstallPiTest(Base):
         self.assertIn('-t', run)
         self.assertNotIn('-t', upload)
 
+    def ssh_calls(self, answer: bytes):
+        calls = []
+
+        def fake_run(cmd, input=None, check=False, stdout=None):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, answer if input else None)
+        self.patch(ip.subprocess, 'run', fake_run)
+        self.patch(ip.shutil, 'which', lambda _: 'ssh')
+        self.patch(ip, 'ask_password', lambda: 'a-long-password')
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = ip.main(['ubuntu@192.0.2.10', '--yes'])
+        return rc, calls
+
+    def test_the_script_goes_into_a_new_private_file_and_that_file_runs(self):
+        rc, (upload, run) = self.ssh_calls(b'/tmp/stack-ui-install.Ab12Cd\n')
+        self.assertEqual(rc, 0)
+        self.assertIn('umask 077', upload[-1])
+        self.assertIn('mktemp', upload[-1])
+        self.assertIn('bash /tmp/stack-ui-install.Ab12Cd;', run[-1])
+        self.assertIn('rm -f /tmp/stack-ui-install.Ab12Cd;', run[-1])
+
+    def test_an_odd_file_name_from_the_host_runs_nothing(self):
+        rc, calls = self.ssh_calls(b'/tmp/x; rm -rf ~\n')
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(calls), 1)
 
 @unittest.skipUnless(os.name != 'nt' and shutil.which('bash'), 'the host script needs bash (run on Linux)')
 class RemoteScriptTest(Base):

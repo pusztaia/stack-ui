@@ -5,8 +5,6 @@ stacks.py. Standard library only; no stack logic here. PODMAN_SOCKET names the s
 (http://host:port) replaces it with plain TCP (the tests' mock server). Errors are PodmanError, with the HTTP
 status in .code (0 when the socket cannot be reached). A secret's value only goes in, never comes back.
 """
-from __future__ import annotations
-
 import http.client
 import ipaddress
 import json

@@ -10,8 +10,6 @@ mounts), cut back to the newest KEEP:
   not at every look; what it saw is kept in STACK_UI_DATA/activity-watch.json across a restart of the page.
 
 Writing never fails a change: a folder that cannot be written loses the entry, and says so on stderr."""
-from __future__ import annotations
-
 import json
 import os
 import sys
@@ -34,7 +32,6 @@ WATCH_EVERY = 60.0         # seconds between two looks
 SHOW = ('all', 'changes', 'warnings', 'failed', 'sign-ins')
 NOT_OK = {'failed', 'cancelled', 'rolled-back', 'rollback-failed'}
 STACK_KINDS = {'deploy', 'rollback', 'rollback-discard', 'auto-update', 'stack-start', 'stack-stop', 'stack-delete'}
-PROJECT_LABELS = ('io.podman.compose.project', 'com.docker.compose.project')
 
 LOCK = threading.Lock()
 ACTOR = threading.local()  # .source while a request runs: 'page' or 'script' (server.Handler.api)
@@ -81,7 +78,7 @@ def record(entry: dict) -> None:
 def _trim() -> None:
     lines = path().read_text(encoding='utf-8').splitlines(keepends=True)[-KEEP:]
     tmp = path().with_name(FILE + '.new')
-    st.write_lf(tmp, ''.join(lines))
+    tmp.write_text(''.join(lines), encoding='utf-8', newline='\n')
     os.replace(tmp, path())
 
 
@@ -175,11 +172,6 @@ def _save_watch(state: dict) -> None:
         print(f'activity: the watcher state was not written ({exc})', file=sys.stderr, flush=True)
 
 
-def _stack_label(c: dict) -> str:
-    labels = c.get('Labels') or {}
-    return next((str(labels[k]) for k in PROJECT_LABELS if labels.get(k)), '')
-
-
 def _mib(n: float) -> str:
     return f'{n / 1024 ** 3:.1f} GB' if n >= 1024 ** 3 else f'{n / 1024 ** 2:.0f} MB'
 
@@ -195,7 +187,7 @@ def watch_once() -> None:
     except pa.PodmanError:
         stats = None
     state = _watch_state()
-    stack = {st.cname(c): _stack_label(c) for c in containers}
+    stack = {st.cname(c): st.stack_label(c) for c in containers}
 
     def warn(kind: str, name: str, result: str, message: str = '') -> None:
         record({'type': 'warning', 'kind': kind, 'target': name, 'stack': stack.get(name, ''), 'result': result,

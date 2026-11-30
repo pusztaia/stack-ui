@@ -1,6 +1,4 @@
 """Images: what is on this host, pulling, tagging, and removing the unused ones."""
-from __future__ import annotations
-
 import re
 from datetime import datetime
 
@@ -36,8 +34,7 @@ def image_table(containers: list[dict], imgs: list[dict], endpoint: int | None) 
     used: dict[str, set[str]] = {}
     for c in containers:
         owner = next((n for n, names in mods if st.belongs(c, n, names)), None)
-        labels = c.get('Labels') or {}
-        owner = owner or next((labels[x] for x in st.COMPOSE_PROJECT_LABELS if labels.get(x)), None) or st.cname(c)
+        owner = owner or st.stack_label(c) or st.cname(c)
         used.setdefault(short_id(c.get('ImageID')), set()).add(owner)
     kept = rollback.kept_images()
     rows = []

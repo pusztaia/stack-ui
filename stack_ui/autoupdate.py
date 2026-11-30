@@ -1,7 +1,5 @@
 """The page's side of the daily check and the automatic update (schedule.py runs them): the check, the
 update of one stack with its verify and roll back, and the routes of the schedule."""
-from __future__ import annotations
-
 import re
 import time
 from datetime import datetime
