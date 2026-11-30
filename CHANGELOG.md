@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.55
 
 - *Activity.* Sign-ins are kept apart when the log is cut back: the newest 200 of them, besides the newest 2000
   changes and warnings. Anyone who reaches the sign-in page writes a line per wrong password (some 1440 a day from
