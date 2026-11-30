@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.56
 
 - *Stack files.* What a stack's folder holds is read without following a link also in its history: a link a
   container planted in `.history/` is no version (it was listed, and Restore wrote what it pointed at, e.g. the
