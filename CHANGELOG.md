@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.54
 
 - *Stacks on a phone.* Under 760 px the stop / restart / more buttons go under the stack's name instead of beside
   it: a long name took five lines of a few letters ("immich- / machine- / learning ..."), now it takes the row's
