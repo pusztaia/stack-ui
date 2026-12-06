@@ -64,7 +64,7 @@ class StackOpsTest(Base):
         f = self.stack()
         self.assertEqual(lifecycle.deploy(f, 'compose.yaml', '.env', approve=lambda cs: True, log=lambda _: None), 'create')
         base = ['--podman-path', st.PODMAN_PATH, '--in-pod', 'false', '-p', 'web', '-f', 'compose.yaml', '--env-file', '.env']
-        self.assertEqual(self.compose_calls(), [base + ['pull'], base + ['up', '-d']])   # nothing ran: nothing to recreate
+        self.assertEqual(self.compose_calls(), [base + ['up', '-d']])   # pulled through the API; nothing ran: nothing to recreate
 
     def test_in_pod_left_to_the_compose_file(self):
         f = make_stack(self.stacks, 'pod', compose_yaml('pod') + 'x-podman:\n  in_pod: true\n')
@@ -79,6 +79,7 @@ class StackOpsTest(Base):
         f = self.stack()
         self.mock.add_container('web')
         os.environ['FAKE_COMPOSE_FAIL_ON'] = 'pull'
+        self.mock.pull_errors['docker.io/library/nginx:latest'] = 'unauthorized'     # the API's pull fails, then podman-compose's
         with self.assertRaises(st.StackError):
             lifecycle.deploy(f, 'compose.yaml', '.env', approve=lambda cs: True, log=lambda _: None)
         self.assertEqual(len(self.mock.containers), 1)
@@ -170,5 +171,5 @@ class StackOpsTest(Base):
         f = self.stack()
         lifecycle.deploy(f, 'compose.yaml', '.env', pull=True, approve=lambda cs: True, services=['a', 'b'], log=lambda _: None)
         calls = self.compose_calls()
-        self.assertEqual(calls[-2][-3:], ['pull', 'a', 'b'])
+        self.assertEqual([c for c in calls if 'pull' in c], [])         # a and b name no image to pull
         self.assertEqual(calls[-1][-4:], ['up', '-d', 'a', 'b'])

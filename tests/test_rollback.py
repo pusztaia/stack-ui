@@ -218,6 +218,7 @@ class DeployPointTest(RollbackBase):
         self.update_to_v2()
         (self.folder / 'compose.yaml').write_bytes((V2 + '# v3' + chr(10)).encode('utf-8'))
         os.environ['FAKE_COMPOSE_FAIL_ON'] = 'pull'
+        self.mock.pull_errors[REF] = 'unauthorized'     # the API's pull fails, then podman-compose's
         with self.assertRaises(st.StackError):
             self.deploy(pull=True)
         self.assertEqual(rollback.load(self.folder)['files']['compose.yaml'], V1)      # still the point of v1

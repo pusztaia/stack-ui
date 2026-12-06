@@ -23,7 +23,7 @@ has its own `stacks/CLAUDE.md` and is gitignored: never commit, push or publish 
 
 | module | |
 |---|---|
-| `podman_api.py` | the libpod REST API over the socket |
+| `podman_api.py` | the libpod REST API over the socket (a pull with each layer's bytes: its Docker-compatible API) |
 | `preflight.py`, `health.py` | compose checks before a deploy; host health numbers |
 | `stacks.py` | which folders are stacks, podman-compose (`run_compose`, its output read line by line), the progress of the running change (`set_progress`, `PullProgress`), the record of the last deploy (`STACK_UI_DATA/deployed/`), drift |
 | `rollback.py`, `schedule.py`, `activity.py` | the rollback point (`STACK_UI_DATA/rollback/`); the daily check's state, the approved hashes (`schedule.json`); the Activity log and its watcher (`activity.jsonl`; `core.operation` writes every change) |

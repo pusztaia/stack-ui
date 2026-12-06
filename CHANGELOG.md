@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- *Progress.* The dialog of an *Update*, *Create*, *Roll back* or *Pull* lists the layers of the images being pulled,
+  each with its state: waiting, downloading (with a bar and its megabytes, e.g. 59.4 / 118.8 MB), already here (the
+  host had it) or done; the bar moves with the bytes of the image that downloads now, not only when an image is
+  done. The bar on top keeps to its line, with the counts.
+- *Pull.* An update (and the Images page's *Pull*) pulls its images one after the other through Podman's
+  Docker-compatible API, which reports each layer's bytes; the images are the compose file's with the env file's
+  values put in. What that API cannot pull (a short image name, which the host's registries.conf resolves; a
+  registry that wants a login; an API that refuses) is pulled by `podman-compose pull` as before: its layers show
+  without bytes, done when their image is. A failed pull still changes nothing; a cancelled one is not retried.
+
 ## 1.1.1
 
 - *Update.* An update recreates only the containers the pull brought a new image for (and, as podman-compose does,

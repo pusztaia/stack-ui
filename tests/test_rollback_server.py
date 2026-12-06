@@ -98,6 +98,7 @@ class ServerRollbackTest(RollbackBase):
         self.assertEqual((first['ok'], first['rollback']), (False, True))      # this update made a point
         shutil.rmtree(self.pdir)
         os.environ['FAKE_COMPOSE_FAIL_ON'] = 'pull'
+        self.mock.pull_errors['docker.io/library/nginx:latest'] = 'unauthorized'     # the API's pull fails, then podman-compose's
         second = self.ui.run_deploy('web', pull=True, remove=[])
         self.assertEqual((second['ok'], second['rollback']), (False, False))   # the pull failed first: no point
 

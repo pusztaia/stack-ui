@@ -53,8 +53,34 @@ class PullLinesTest(ProgressBase):
         track = st.PullProgress(1)
         for line in ONE_PULL.splitlines():
             track(line)
-        self.assertEqual(self.op.seen[0], {'step': 'Pulling images', 'detail': 'ghcr.io/example/app:1', 'done': 0, 'total': 1})
-        self.assertEqual(self.op.progress, {'step': 'Pulling images', 'detail': 'ghcr.io/example/app:1, 3 layers so far', 'done': 1, 'total': 1})
+        self.assertEqual(self.op.seen[0], {'step': 'Pulling images', 'detail': 'ghcr.io/example/app:1', 'done': 0, 'total': 1,
+                                           'layers': []})
+        self.assertEqual(self.op.progress, {'step': 'Pulling images', 'detail': 'ghcr.io/example/app:1, 3 layers: 3 done',
+                                            'done': 1, 'total': 1,
+                                            'layers': [{'id': c * 12, 'state': 'done'} for c in '123']})
+
+    def test_each_layer_has_its_state(self):
+        track = st.PullProgress(1)
+        lines = ONE_PULL.splitlines()
+        for line in lines[:4]:                                   # two layers started
+            track(line)
+        track('Copying blob sha256:' + '0' * 64 + ' skipped: already exists')
+        self.assertEqual(self.op.progress['layers'], [{'id': '1' * 12, 'state': 'pulling'}, {'id': '2' * 12, 'state': 'pulling'},
+                                                      {'id': '0' * 12, 'state': 'exists'}])
+        self.assertEqual(self.op.progress['detail'], 'ghcr.io/example/app:1, 3 layers: 2 downloading, 1 already here')
+        for line in lines[4:]:                                   # the third layer, then the image is done
+            track(line)
+        self.assertEqual([x['state'] for x in self.op.progress['layers']], ['done', 'done', 'exists', 'done'])
+        self.assertEqual(self.op.progress['detail'], 'ghcr.io/example/app:1, 4 layers: 3 done, 1 already here')
+
+    def test_layers_of_images_pulled_at_once_are_done_when_no_pull_is_left(self):
+        track = st.PullProgress(2)
+        a, b = ONE_PULL.splitlines(), ONE_PULL.replace('app:1', 'db:2').replace('4444', '5555').replace('1111', '6666').splitlines()
+        for line in [a[0], b[0], a[2], b[2], a[-1]]:            # a is done, b still pulls: whose layer is whose is unknown
+            track(line)
+        self.assertEqual([x['state'] for x in self.op.progress['layers']], ['pulling', 'pulling'])
+        track(b[-1])
+        self.assertEqual([x['state'] for x in self.op.progress['layers']], ['done', 'done'])
 
     def test_images_pulled_at_once_count_by_their_ids(self):
         track = st.PullProgress(2)
@@ -74,18 +100,6 @@ class PullLinesTest(ProgressBase):
         st.RUNNING.op = None
         st.PullProgress(1)(ONE_PULL.splitlines()[0])
         st.set_progress('Recreating containers')
-
-    def test_the_images_a_pull_fetches(self):
-        folder = make_stack(self.stacks, 'web', 'services:\n'
-                            '  a:\n    image: docker.io/library/nginx:1\n'
-                            '  b:\n    image: docker.io/library/nginx:1\n'        # the same image once
-                            '  c:\n    image: docker.io/library/redis:7\n'
-                            '  d:\n    build: .\n    image: localhost/mine:1\n'   # built here
-                            '  e:\n    image: localhost/kept:1\n    pull_policy: never\n')
-        self.assertEqual(st.pull_count(folder, 'compose.yaml'), 2)
-        self.assertEqual(st.pull_count(folder, 'compose.yaml', ['c']), 1)
-        (folder / 'compose.yaml').write_bytes(b'not: [yaml')
-        self.assertIsNone(st.pull_count(folder, 'compose.yaml'))
 
 
 class LiveLinesTest(ProgressBase):
@@ -147,7 +161,7 @@ class StepsTest(ProgressBase):
 
     def test_an_image_pull_on_the_images_page(self):
         # the pull registers its own operation: what it is told is caught on its way
-        self.patch(st, 'set_progress', lambda step, detail='', done=None, total=None, op=None: self.op.seen.append(
+        self.patch(st, 'set_progress', lambda step, detail='', done=None, total=None, op=None, layers=None, part=0: self.op.seen.append(
             {'step': step, 'detail': detail, 'done': done, 'total': total}))
         r = self.ui.image_pull({'reference': 'docker.io/library/nginx:1'})
         self.assertEqual(r['pulled'], 'docker.io/library/nginx:1')
