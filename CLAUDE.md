@@ -97,6 +97,8 @@ python -m ruff check .                         # the linter CI runs first (ruff.
 1. `CHANGELOG.md`: the changes under `## Unreleased`.
 2. `python tools/bump.py X.Y.Z`: that heading becomes `## X.Y.Z` and `stack_ui/__init__.py` says `__version__ = 'X.Y.Z'`
    (refused when there is nothing to release or the version does not go up); run the whole suite again.
+   Numbering (the owner's rule): the last number goes up to 20, then the middle one: 1.1.20 is followed by 1.2.0,
+   1.2.20 by 1.3.0.
 3. Commit, push `main`, then tag `vX.Y.Z` and push the tag (each on the owner's word).
 4. The tag runs `.github/workflows/release.yml`: tests, the image for amd64 and arm64 on `ghcr.io/pusztaia/stack-ui`
    (tags `X.Y.Z`, `X.Y`, `X`, `latest`), then the GitHub release with the version's CHANGELOG section, marked latest.
