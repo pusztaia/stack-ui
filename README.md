@@ -128,7 +128,7 @@ put it behind a reverse proxy with HTTPS.
 the commented socket line (`/run/user/<your UID>/podman/podman.sock`).
 
 Updates: `podman-compose -f compose.example.yaml pull && podman-compose -f compose.example.yaml up -d`. The tag
-`:1` follows every 1.x release; pin `:1.0.0` for a fixed version.
+`:1` follows every 1.x release, `:1.1` only the 1.1.x ones; pin `:1.1.0` for a fixed version.
 
 ### From another computer (Windows PowerShell, macOS, Linux)
 
