@@ -14,14 +14,6 @@ from . import stacks as st
 from .core import Conflict, deployed, find_module, operation, require_podman_state, stack_protected
 from .stackops import rollback_check, rollback_writer
 
-SERVICE_LABELS = ('io.podman.compose.service', 'com.docker.compose.service')
-
-
-def service_of(c: dict) -> str:
-    labels = c.get('Labels') or {}
-    return next((str(labels[k]) for k in SERVICE_LABELS if labels.get(k)), '')
-
-
 VERIFY_SETTLE = 15.0    # seconds before the first look: a container that dies at once has died by then
 VERIFY_WAIT = 120.0     # how long a health check may stay "starting" before the look that counts
 VERIFY_STEP = 5.0
@@ -128,7 +120,7 @@ def auto_update(name: str) -> dict:
             rows = st.project_containers(name, snap['containers'])
             services = None
             if any(c.get('State') != 'running' for c in rows):      # partly stopped: what is stopped stays stopped
-                services = sorted({service_of(c) for c in rows if c.get('State') == 'running'})
+                services = sorted({st.service_of(c) for c in rows if c.get('State') == 'running'})
                 if '' in services or not all(re.match(r'^[A-Za-z0-9][A-Za-z0-9._-]*$', s) for s in services):
                     return out('skipped', 'partly stopped, and a running container names no compose service: '
                                           'update it on the page')

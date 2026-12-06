@@ -237,6 +237,12 @@ class ReviewFixTest(AutoUpdateBase):
 class PartialTest(AutoUpdateBase):
     SERVICE = 'io.podman.compose.service'
 
+    def setUp(self):
+        super().setUp()
+        # what the pull brings: a newer image under the tag (the fake podman-compose changes nothing on the mock)
+        self.mock.images[0]['RepoTags'] = None
+        self.mock.images.append({'Id': 'new1', 'RepoTags': [REF], 'RepoDigests': [], 'Size': 11, 'Created': 2})
+
     def two(self, labels=True):
         self.container['Labels'][self.SERVICE] = 'app'
         return self.mock.add_container('side', project='web', state='exited', image=REF, image_id='old1',
@@ -247,13 +253,16 @@ class PartialTest(AutoUpdateBase):
         r = self.ui.auto_update('web')
         self.assertEqual(r['result'], 'updated', r)
         calls = self.compose_calls()
-        self.assertEqual(calls[-2][-2:], ['pull', 'app'])
-        self.assertEqual(calls[-1][-4:], ['up', '-d', '--force-recreate', 'app'])
+        self.assertEqual(calls[-3][-2:], ['pull', 'app'])
+        self.assertEqual(calls[-2][-5:], ['up', '-d', '--no-deps', '--force-recreate', 'app'])
+        self.assertEqual(calls[-1][-3:], ['up', '-d', 'app'])
 
     def test_a_fully_running_stack_gets_no_service_names(self):
         self.container['Labels'][self.SERVICE] = 'app'
         self.ui.auto_update('web')
-        self.assertEqual(self.compose_calls()[-1][-3:], ['up', '-d', '--force-recreate'])
+        calls = self.compose_calls()
+        self.assertEqual(calls[-2][-5:], ['up', '-d', '--no-deps', '--force-recreate', 'app'])
+        self.assertEqual(calls[-1][-2:], ['up', '-d'])
 
     def test_skipped_when_a_running_container_names_no_service(self):
         self.mock.add_container('side', project='web', state='exited')

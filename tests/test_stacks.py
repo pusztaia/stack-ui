@@ -64,7 +64,7 @@ class StackOpsTest(Base):
         f = self.stack()
         self.assertEqual(lifecycle.deploy(f, 'compose.yaml', '.env', approve=lambda cs: True, log=lambda _: None), 'create')
         base = ['--podman-path', st.PODMAN_PATH, '--in-pod', 'false', '-p', 'web', '-f', 'compose.yaml', '--env-file', '.env']
-        self.assertEqual(self.compose_calls(), [base + ['pull'], base + ['up', '-d', '--force-recreate']])
+        self.assertEqual(self.compose_calls(), [base + ['pull'], base + ['up', '-d']])   # nothing ran: nothing to recreate
 
     def test_in_pod_left_to_the_compose_file(self):
         f = make_stack(self.stacks, 'pod', compose_yaml('pod') + 'x-podman:\n  in_pod: true\n')
@@ -171,4 +171,4 @@ class StackOpsTest(Base):
         lifecycle.deploy(f, 'compose.yaml', '.env', pull=True, approve=lambda cs: True, services=['a', 'b'], log=lambda _: None)
         calls = self.compose_calls()
         self.assertEqual(calls[-2][-3:], ['pull', 'a', 'b'])
-        self.assertEqual(calls[-1][-5:], ['up', '-d', '--force-recreate', 'a', 'b'])
+        self.assertEqual(calls[-1][-4:], ['up', '-d', 'a', 'b'])

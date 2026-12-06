@@ -12,7 +12,8 @@ write it.
 - **Stacks**: list with state, containers and their healthchecks; edit the compose and env file, or load a new version of them from
   your files (every save keeps the previous version in `.history/`, a save shows its diff first; a running stack is
   updated with every save, restore or file delete on the page, so its folder stays what runs); create, update
-  (pull + recreate), start, stop, delete (the containers, and, if you tick it, the stack's folder too: the dialog lists
+  (pull, then only the containers that got a new image or a changed config are recreated: the others keep
+  running), start, stop, delete (the containers, and, if you tick it, the stack's folder too: the dialog lists
   what the folder holds first; a stack without containers can be deleted that way as well); an update keeps the
   previous state as a rollback point, and *Roll back…* returns the files, the image names and the containers to
   it (no download; volumes and host data are not touched);
