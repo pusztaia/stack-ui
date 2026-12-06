@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - *Update.* An update recreates only the containers the pull brought a new image for (and, as podman-compose does,
   those whose compose config changed, with what depends on them); the others keep running, without an outage. Before,
