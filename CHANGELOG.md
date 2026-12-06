@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - *Tests.* `python tools/test.py` runs the test modules side by side (one process each) and adds up their results:
   about 35 s instead of 2.5 minutes on Windows, 15 s instead of a minute on Linux; the CI runs it too. A Podman that
