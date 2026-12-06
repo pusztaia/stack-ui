@@ -52,7 +52,8 @@ class AutoUpdateTest(AutoUpdateBase):
     def test_an_update_pulls_recreates_and_keeps_a_point(self):
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('updated', False), r)
-        self.assertEqual(self.commands(), ['pull', 'up'])
+        self.assertEqual(self.commands(), ['up'])                   # pulled through the API
+        self.assertIn(('POST', '/compat/images/create', {'fromImage': REF}), self.mock.calls)
         self.assertTrue(rollback.exists(self.folder))
         self.assertIsNone(self.ui.current_operation())
 
@@ -60,6 +61,7 @@ class AutoUpdateTest(AutoUpdateBase):
         self.update_to_v2()                                                  # an older point exists
         taken = rollback.load_record(self.folder)['taken']
         os.environ['FAKE_COMPOSE_FAIL_ON'] = 'pull'
+        self.mock.pull_errors[REF] = 'unauthorized'     # the API's pull fails, then podman-compose's
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('failed', False), r)
         self.assertEqual(self.commands(), ['pull'])                          # no up, no roll back
@@ -78,7 +80,7 @@ class AutoUpdateTest(AutoUpdateBase):
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('rolled-back', True), r)
         self.assertIn('up failed', r['reason'])
-        self.assertEqual(seen, ['pull', 'up', 'up'])
+        self.assertEqual(seen, ['up', 'up'])
         self.assertTrue(any('ERROR' in line for line in r['log']))
 
     def test_an_update_that_does_not_verify_is_rolled_back(self):
@@ -86,7 +88,7 @@ class AutoUpdateTest(AutoUpdateBase):
         self.patch(self.ui.autoupdate, 'verify', lambda name, was: next(answers))
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['reason']), ('rolled-back', 'web is not running'), r)
-        self.assertEqual(self.commands(), ['pull', 'up', 'up'])
+        self.assertEqual(self.commands(), ['up', 'up'])
 
     def test_a_roll_back_that_does_not_verify_is_reported(self):
         self.patch(self.ui.autoupdate, 'verify', lambda name, was: 'web is not running')
@@ -101,7 +103,7 @@ class AutoUpdateTest(AutoUpdateBase):
         self.patch(self.ui.autoupdate, 'verify', cancelled)
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('cancelled', True), r)
-        self.assertEqual(self.commands(), ['pull', 'up'])
+        self.assertEqual(self.commands(), ['up'])
 
     def test_skipped_while_another_change_runs(self):
         with self.ui.operation('deploy', 'other'):
@@ -188,6 +190,7 @@ class ReviewFixTest(AutoUpdateBase):
         self.assertTrue(schedule.approved(self.folder, 'compose.yaml', '.env'))
 
     def test_files_changed_during_the_pull_are_not_started(self):
+        self.mock.fail[('POST', '/compat/images/create')] = (500, 'off')   # podman-compose pulls
         real, seen = st.run_compose, []
 
         def tamper(folder, compose_file, env_file, args, log, **kw):
@@ -205,6 +208,7 @@ class ReviewFixTest(AutoUpdateBase):
         point = rollback.capture(self.folder, 'compose.yaml', '.env')
         rollback.write_point(self.folder, {**point, 'pending': True})        # an earlier update never finished
         os.environ['FAKE_COMPOSE_FAIL_ON'] = 'pull'
+        self.mock.pull_errors[REF] = 'unauthorized'     # the API's pull fails, then podman-compose's
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('failed', False), r)
         self.assertEqual(self.commands(), ['pull'])
@@ -253,7 +257,7 @@ class PartialTest(AutoUpdateBase):
         r = self.ui.auto_update('web')
         self.assertEqual(r['result'], 'updated', r)
         calls = self.compose_calls()
-        self.assertEqual(calls[-3][-2:], ['pull', 'app'])
+        self.assertEqual([c[-1] for c in calls if 'pull' in c], [])     # pulled through the API: the image of app
         self.assertEqual(calls[-2][-5:], ['up', '-d', '--no-deps', '--force-recreate', 'app'])
         self.assertEqual(calls[-1][-3:], ['up', '-d', 'app'])
 

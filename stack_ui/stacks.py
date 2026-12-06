@@ -386,54 +386,140 @@ def images_ready(folder: Path, compose_file: str) -> bool:
     return True
 
 
-def set_progress(step: str, detail: str = '', done: int | None = None, total: int | None = None, op=None) -> None:
-    """What the change this thread runs (or op) is doing now, for the page's progress bar (core.Operation.progress)."""
+def set_progress(step: str, detail: str = '', done: int | None = None, total: int | None = None, op=None,
+                 layers: list[dict] | None = None, part: float = 0) -> None:
+    """What the change this thread runs (or op) is doing now, for the page's progress bar (core.Operation.progress);
+    layers: a pull's layers with their state (and bytes); part: how much of the next image has come (0..1)."""
     op = op if op is not None else getattr(RUNNING, 'op', None)
     if op is not None:
-        op.progress = {'step': step, 'detail': detail, 'done': done, 'total': total}
+        op.progress = {'step': step, 'detail': detail, 'done': done, 'total': total,
+                       **({'layers': layers} if layers is not None else {}), **({'part': part} if part else {})}
 
 
 class PullProgress:
-    """Reads podman pull's lines (podman-compose pull runs one per image, possibly at once, so they interleave): an
-    image is done at the line with its id, a layer at its "Copying blob" line. Podman prints no byte counts when it
-    does not write to a terminal, so this counts images and layers."""
+    """How far a pull is, for the page. Two sources: podman pull's lines (podman-compose pull; it pulls the images
+    possibly at once, so their lines interleave), where an image is done at the line with its id and a layer starts
+    at its "Copying blob" line ("... skipped: already exists" when the host has it), but no bytes and no end of a
+    layer are said, so a layer is done when no pull is left that may still be copying it; and the events of the
+    Docker-compatible API (event(), one image after the other: start(), image_done()), which say each layer's
+    bytes while it downloads and when it is complete."""
     IMAGE_ID = re.compile(r'^[0-9a-f]{64}$')
+    LAYER_ID = re.compile(r'^[0-9a-f]{12}$')
+    BLOB = re.compile(r'^Copying blob (?:sha256:)?([0-9a-f]{12})[0-9a-f]*( skipped: already exists)?')
+    WORDS = (('pulling', 'downloading'), ('waiting', 'waiting'), ('done', 'done'), ('exists', 'already here'))
+    EVENTS = {'Pulling fs layer': 'waiting', 'Waiting': 'waiting', 'Downloading': 'pulling',
+              'Verifying Checksum': 'pulling', 'Download complete': 'done', 'Extracting': 'done',
+              'Pull complete': 'done', 'Already exists': 'exists'}
 
     def __init__(self, total: int | None, step: str = 'Pulling images'):
         self.total, self.step = total, step
-        self.done = self.layers = 0
+        self.done = self.started = 0
         self.current = ''
+        self.layers: dict[str, dict] = {}    # short id -> {state, current, total}, in the order they came
+        self.image: set[str] = set()          # the layers of the image the API pulls now
         self.op = getattr(RUNNING, 'op', None)   # taken here: the lines come in run_compose's reader thread
 
     def __call__(self, line: str) -> None:
         line = line.strip()
+        blob = self.BLOB.match(line)
         if line.startswith('Trying to pull '):
             self.current = line[len('Trying to pull '):].rstrip('.')
-        elif line.startswith('Copying blob '):
-            self.layers += 1
+            self.started += 1
+        elif blob:
+            layer = self.layers.setdefault(blob[1], {'state': 'pulling'})
+            if blob[2]:
+                layer['state'] = 'exists'
         elif self.IMAGE_ID.match(line):
             self.done += 1
             self.total = max(self.total or 0, self.done)
+            if self.done >= self.started:
+                self.finish(self.layers)
         else:
             return
-        detail = ', '.join(x for x in (self.current, f'{self.layers} layers so far' if self.layers else '') if x)
-        set_progress(self.step, detail, self.done, self.total, op=self.op)
+        self.report()
+
+    def start(self, ref: str) -> None:
+        """The API starts to pull this image."""
+        self.current, self.image = ref, set()
+        self.report()
+
+    def event(self, item) -> None:
+        """One item of the API's pull stream. A cancelled change stops here: the caller's pull ends with it."""
+        if self.op is not None and self.op.cancelled:
+            raise StackError(CANCELLED)
+        if not isinstance(item, dict) or not self.LAYER_ID.match(str(item.get('id') or '')):
+            return
+        state = self.EVENTS.get(str(item.get('status') or ''))
+        if state is None:
+            return
+        lid = str(item['id'])
+        layer = self.layers.setdefault(lid, {'state': state})
+        self.image.add(lid)
+        if layer['state'] != 'done' or state == 'exists':
+            layer['state'] = state
+        detail = item.get('progressDetail') or {}
+        got, size = detail.get('current'), detail.get('total')
+        if isinstance(got, int) and isinstance(size, int) and 0 <= got <= size and size > 0:
+            layer['current'], layer['total'] = got, size
+        if state == 'done' and 'total' in layer:
+            layer['current'] = layer['total']
+        self.report()
+
+    def image_done(self) -> None:
+        self.done += 1
+        self.total = max(self.total or 0, self.done)
+        self.finish({k: self.layers[k] for k in self.image})
+        self.image = set()
+        self.report()
+
+    @staticmethod
+    def finish(layers: dict) -> None:
+        for layer in layers.values():
+            if layer['state'] in ('pulling', 'waiting'):
+                layer['state'] = 'done'
+                if 'total' in layer:
+                    layer['current'] = layer['total']
+
+    def part(self) -> float:
+        """How much of the image the API pulls now has come, by the bytes of its layers whose size is known."""
+        sized = [self.layers[k] for k in self.image if 'total' in self.layers[k]]
+        size = sum(x['total'] for x in sized)
+        return round(sum(x['current'] for x in sized) / size, 3) if size else 0
+
+    def report(self) -> None:
+        states = [x['state'] for x in self.layers.values()]
+        counts = ', '.join(f'{states.count(k)} {word}' for k, word in self.WORDS if k in states)
+        summary = f'{len(states)} layer{"s" if len(states) != 1 else ""}: {counts}' if states else ''
+        set_progress(self.step, ', '.join(x for x in (self.current, summary) if x), self.done, self.total, op=self.op,
+                     layers=[{'id': k, **v} for k, v in self.layers.items()], part=self.part())
 
 
-def pull_count(folder: Path, compose_file: str, services: list[str] | None = None) -> int | None:
-    """How many images a pull fetches: the distinct images of the (named) services that are neither built here nor
-    kept (pull_policy: never); None when the compose file cannot be read."""
+def pull_images(folder: Path, compose_file: str, env_file: str | None, services: list[str] | None = None) -> list[str] | None:
+    """The images a pull fetches, as podman-compose resolves them (the env file's values put into the compose
+    file): those of the (named) services that are neither built here nor kept (pull_policy: never), each once;
+    None when the compose file cannot be read."""
+    raw = read_plain(folder / compose_file)
+    env = read_plain(folder / env_file) if env_file else None
     try:
-        data = yaml.safe_load((folder / compose_file).read_text(encoding='utf-8', errors='replace')) or {}
-    except (OSError, yaml.YAMLError):
+        data = yaml.safe_load(raw.decode('utf-8')) if raw is not None else None
+    except (UnicodeDecodeError, yaml.YAMLError):
         return None
-    found = data.get('services') if isinstance(data, dict) else None
-    if not isinstance(found, dict):
+    if not isinstance(data, dict) or not isinstance(data.get('services'), dict):
         return None
-    images = {s['image'] for name, s in found.items()
-              if isinstance(s, dict) and isinstance(s.get('image'), str) and not s.get('build')
-              and s.get('pull_policy') != 'never' and (services is None or name in services)}
-    return len(images)
+    data = preflight.resolve(data, env.decode('utf-8', 'replace') if env is not None else None)
+    return sorted({str(s['image']) for name, s in data['services'].items()
+                   if isinstance(s, dict) and isinstance(s.get('image'), str) and s['image'] and not s.get('build')
+                   and s.get('pull_policy') != 'never' and (services is None or name in services)})
+
+
+API_REF = re.compile(r'^(?:[a-z0-9-]+\.[a-z0-9.-]+|localhost)(?::\d+)?/[a-z0-9._/-]+(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+                     r'|@sha256:[0-9a-f]{64})?$')
+
+
+def api_pullable(ref: str) -> bool:
+    """A full image name (with its registry) the Docker-compatible API pulls as podman pull would: a short name is
+    resolved by the host's registries.conf, which that API does not use."""
+    return bool(API_REF.match(ref))
 
 
 def emit_tail(text, log) -> None:

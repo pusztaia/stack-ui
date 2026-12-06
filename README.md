@@ -22,8 +22,10 @@ write it.
   and, for a `podman-compose` command, offers *Cancel* (the command and what it started are stopped; the containers
   it already created stay); another change meanwhile is refused with a message that names the running one. The bar,
   and the dialog of an *Update*, *Create*, *Roll back* or *Pull*, shows how far it is: pulling images (how many of how
-  many are done, and the layers so far: Podman gives no byte counts), recreating the containers, waiting for health
-  checks (the automatic update). A
+  many are done, and the bytes of the one that downloads now; the dialog lists each layer: waiting, downloading with
+  its megabytes, already here or done), recreating the containers, waiting for health checks (the automatic update).
+  The images are pulled through Podman's Docker-compatible API, which reports the bytes; what it cannot pull (a short
+  image name, a registry that wants a login) is pulled by `podman-compose pull`, whose layers show without bytes. A
   command that does not finish in 5 minutes (`up`, `start`, `stop`, `down`; a pull gets 15) is ended, and the error
   names the containers that are not healthy yet.
 - **A stack's other files**: the scripts, JSON/YAML configs and dashboards its compose file mounts with

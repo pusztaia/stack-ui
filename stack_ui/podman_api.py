@@ -18,6 +18,7 @@ from urllib.parse import quote, urlencode, urlsplit
 SOCKET = os.environ.get('PODMAN_SOCKET', '/run/podman/podman.sock')
 API_URL = os.environ.get('PODMAN_API_URL', '').rstrip('/')
 PREFIX = '/v4.0.0/libpod'  # Podman 4 and 5 both answer this version
+COMPAT = '/v1.41'          # its Docker-compatible API: a pull there reports each layer's bytes
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$')  # networks, volumes, secrets
 MAX_SECRET = 64 * 1024
 
@@ -68,10 +69,10 @@ def _message(raw: bytes) -> str:
 
 
 def request(method: str, path: str, *, query: dict | None = None, body=None, data: bytes | None = None,
-            timeout: float = 30, on_line=None) -> bytes:
-    """One libpod call; the raw answer. body is sent as JSON, data as raw bytes (a secret's value). on_line gets each
-    line of the answer as it arrives (a pull's stream)."""
-    url = PREFIX + path + ('?' + urlencode(query) if query else '')
+            timeout: float = 30, on_line=None, prefix: str = PREFIX) -> bytes:
+    """One libpod call (prefix COMPAT: one of the Docker-compatible API); the raw answer. body is sent as JSON, data
+    as raw bytes (a secret's value). on_line gets each line of the answer as it arrives (a pull's stream)."""
+    url = prefix + path + ('?' + urlencode(query) if query else '')
     payload = data if data is not None else json.dumps(body).encode('utf-8') if body is not None else None
     headers = {'Content-Type': 'application/octet-stream' if data is not None else 'application/json'}
     try:
@@ -346,6 +347,29 @@ def pull_image(reference: str, on_line=None) -> None:
             continue
         if isinstance(item, dict) and item.get('error'):
             raise PodmanError(f'pull {reference}: {str(item["error"])[:300]}')
+
+
+def pull_layers(reference: str, on_event) -> None:
+    """Pull an image (anonymous) through the Docker-compatible API, which reports each layer: on_event gets every
+    item ({"status": "Pulling fs layer" / "Downloading" / "Download complete" / "Already exists", "id": its short
+    id, "progressDetail": {"current", "total"} bytes while it downloads}). An item with "error" fails the pull. A
+    read waits at most 5 minutes (a big layer is written to the disk without a word)."""
+    failed: list[str] = []
+
+    def said(raw_line: bytes) -> None:
+        try:
+            item = json.loads(raw_line)
+        except ValueError:
+            return
+        if not isinstance(item, dict):
+            return
+        if item.get('error') or item.get('errorDetail'):
+            failed.append(str(item.get('error') or (item.get('errorDetail') or {}).get('message') or 'failed'))
+        else:
+            on_event(item)
+    request('POST', '/images/create', query={'fromImage': reference}, timeout=300, on_line=said, prefix=COMPAT)
+    if failed:
+        raise PodmanError(f'pull {reference}: {failed[0][:300]}')
 
 
 def tag_image(iid: str, repo: str, tag: str) -> None:

@@ -96,7 +96,12 @@ def image_pull(data: dict) -> dict:
     with operation('image-pull', ref):
         track = st.PullProgress(1, 'Pulling image')
         st.set_progress(track.step, ref, 0, 1)
-        pa.pull_image(ref, on_line=track)
+        if st.api_pullable(ref):        # each layer's bytes; a short name is resolved by the host (registries.conf)
+            track.start(ref)
+            pa.pull_layers(ref, track.event)
+            track.image_done()
+        else:
+            pa.pull_image(ref, on_line=track)
     return {'pulled': ref}
 
 

@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 PREFIX = '/v4.0.0/libpod'
+COMPAT = '/v1.41'   # the Docker-compatible API (a pull with each layer's bytes)
 
 
 class MockPodman:
@@ -190,6 +191,29 @@ def route(mock: MockPodman, h, method: str, seg: list[str], q: dict, body: bytes
     return h.reply(404, {'message': 'not found: ' + '/'.join(seg)})
 
 
+def compat_pull(mock: MockPodman, h, ref: str):
+    """POST /v1.41/images/create?fromImage=ref, as Podman 5.7 answered it on the Pi: a JSON line per layer event, the
+    bytes while a layer downloads. An image the host has under that name: every layer already exists, nothing
+    changes (a test that wants a newer one moves the name itself)."""
+    have = any(ref in (i.get('RepoTags') or []) for i in mock.images)
+    if have:
+        events = [{'status': 'Already exists', 'progressDetail': {}, 'id': 'aaaaaaaaaaaa'}]
+    else:
+        events = [{'status': 'Pulling fs layer', 'progressDetail': {}, 'id': 'aaaaaaaaaaaa'},
+                  {'status': 'Pulling fs layer', 'progressDetail': {}, 'id': 'bbbbbbbbbbbb'},
+                  {'status': 'Downloading', 'progressDetail': {'current': 1000, 'total': 4000},
+                   'progress': '[=>   ]  1kB/4kB', 'id': 'aaaaaaaaaaaa'},
+                  {'status': 'Download complete', 'progressDetail': {}, 'id': 'aaaaaaaaaaaa'},
+                  {'status': 'Already exists', 'progressDetail': {}, 'id': 'bbbbbbbbbbbb'}]
+    if ref in mock.pull_errors:
+        events = events[:1] + [{'errorDetail': {'message': mock.pull_errors[ref]}, 'error': mock.pull_errors[ref]}]
+    elif not have:
+        mock.pulled.append(ref)
+        iid = hashlib.sha256(f'pulled {len(mock.pulled)}'.encode()).hexdigest()
+        mock.images.append({'Id': iid, 'RepoTags': [ref], 'RepoDigests': [], 'Size': 1, 'Created': 1})
+    return h.reply(200, raw=''.join(json.dumps(e) + '\n' for e in events).encode())
+
+
 def make_handler(mock: MockPodman):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -225,6 +249,12 @@ def make_handler(mock: MockPodman):
             q = {k: v[0] for k, v in parse_qs(parts.query).items()}
             n = int(self.headers.get('Content-Length') or 0)
             body = self.rfile.read(n) if n else b''
+            if parts.path == COMPAT + '/images/create' and method == 'POST':
+                mock.calls.append((method, '/compat/images/create', q))
+                if ('POST', '/compat/images/create') in mock.fail:
+                    code, message = mock.fail[('POST', '/compat/images/create')]
+                    return self.reply(code, {'message': message})
+                return compat_pull(mock, self, q.get('fromImage', ''))
             if not parts.path.startswith(PREFIX):
                 return self.reply(404, {'message': 'no such API'})
             path = parts.path[len(PREFIX):]

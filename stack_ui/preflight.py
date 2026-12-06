@@ -61,6 +61,11 @@ def _resolve(node, env: dict[str, str], unset: dict[str, None]):
     return node
 
 
+def resolve(data, env_text: str | None):
+    """The compose data with the env file's values and the ${VAR:-default} forms put in, as podman-compose reads it."""
+    return _resolve(data, parse_env(env_text), {})
+
+
 def _external_networks(data: dict) -> list[str]:
     declared = data.get('networks')
     names = []

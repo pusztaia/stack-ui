@@ -172,8 +172,32 @@ check('progressHtml: nothing without progress, a bar of images done, a busy bar 
 });
 
 check('progressHtml escapes what podman said', () => {
-  const html = page(`progressHtml({ progress: { step: '<b>s</b>', detail: '<img src=x onerror=alert(1)>', done: 0, total: 1 } })`);
-  if (html.includes('<img') || html.includes('<b>')) throw new Error(html);
+  const html = page(`progressHtml({ progress: { step: '<b>s</b>', detail: '<img src=x onerror=alert(1)>', done: 0, total: 1,
+    layers: [{ id: '<i>x', state: '<u>y' }] } }, true)`);
+  for (const bad of ['<img', '<b>', '<i>', '<u>']) {
+    if (html.includes(bad)) throw new Error(html);
+  }
+});
+
+check('progressHtml: a layer that downloads shows its bytes, and the bar counts the part of the image that came', () => {
+  const html = page(`progressHtml({ progress: { step: 'Pulling images', detail: '', done: 1, total: 2, part: 0.5, layers: [
+    { id: 'aaaaaaaaaaaa', state: 'pulling', current: 12100000, total: 118800000 }, { id: 'bbbbbbbbbbbb', state: 'waiting' }] } }, true)`);
+  for (const want of ['width:75%', 'aria-valuenow="1.5"', 'Pulling images 1/2', '12.1 / 118.8 MB', 'width:10%', 'waiting']) {
+    if (!html.includes(want)) throw new Error(`missing ${want}: ${html}`);
+  }
+});
+
+check('progressHtml: a pull\'s layers with their state in a dialog, not in the bar on top', () => {
+  const op = `{ progress: { step: 'Pulling images', detail: 'x', done: 0, total: 1, layers: [
+    { id: 'aaaaaaaaaaaa', state: 'pulling' }, { id: 'bbbbbbbbbbbb', state: 'exists' }, { id: 'cccccccccccc', state: 'done' }] } }`;
+  const dialog = page(`progressHtml(${op}, true)`);
+  for (const want of ['class="layers"', 'aaaaaaaaaaaa', 'downloading', 'bbbbbbbbbbbb', 'already here', 'cccccccccccc', 'done']) {
+    if (!dialog.includes(want)) throw new Error(`missing ${want}: ${dialog}`);
+  }
+  if (page(`progressHtml(${op})`).includes('class="layers"')) throw new Error('the bar on top lists the layers');
+  if (page(`progressHtml({ progress: { step: 's', detail: '', done: 0, total: 1, layers: [] } }, true)`).includes('class="layers"')) {
+    throw new Error('an empty list');
+  }
 });
 
 check('the routes', () => {

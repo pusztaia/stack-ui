@@ -30,6 +30,29 @@ def new_images(name: str) -> list[str] | None:
     return sorted(stale)
 
 
+def pull_images(folder: Path, compose_file: str, env_file: str | None, services: list[str] | None, log) -> None:
+    """Pull the stack's images through Podman's Docker-compatible API, one after the other, which says each layer's
+    bytes (the page's progress); what it cannot pull (a short name, a registry that wants a login, an API that
+    refuses) is left to podman-compose pull, as before. A cancelled pull is not tried again."""
+    refs = st.pull_images(folder, compose_file, env_file, services)
+    track = st.PullProgress(len(refs) if refs is not None else None)
+    st.set_progress(track.step, '', 0, track.total)
+    if refs is not None and all(st.api_pullable(r) for r in refs):
+        try:
+            for ref in refs:
+                log(f'pulling {ref}')
+                track.start(ref)
+                pa.pull_layers(ref, track.event)
+                track.image_done()
+            return
+        except pa.PodmanError as exc:
+            if track.op is not None and track.op.cancelled:
+                raise st.StackError(st.CANCELLED) from None
+            log(f'{exc}: podman-compose pulls instead')
+    track = st.PullProgress(len(refs) if refs is not None else None)
+    st.run_compose(folder, compose_file, env_file, ['pull', *(services or [])], log, on_line=track)
+
+
 def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dry_run: bool = False,
            pull: bool = True, recreate: bool = False, point: bool = True, trusted: bool = True, before_up=None,
            services: list[str] | None = None, log=print) -> str:
@@ -60,9 +83,7 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
     unfinished = bool(point and (rollback.load(folder) or {}).get('pending'))
     before = rollback.capture(folder, compose_file, env_file) if point and not unfinished and p['action'] == 'update' else None
     if pull:  # before anything is removed: a failed pull leaves the old containers running
-        track = st.PullProgress(st.pull_count(folder, compose_file, services))
-        st.set_progress(track.step, '', 0, track.total)
-        st.run_compose(folder, compose_file, env_file, ['pull', *(services or [])], log, on_line=track)
+        pull_images(folder, compose_file, env_file, services, log)
     if point and not unfinished:   # after the pull (a failed pull changed nothing, its old point stays)
         rollback.keep(folder, before and {**before, 'pending': True}, log if p['action'] == 'update' else None,
                       cleanup=schedule.cleanup_on())

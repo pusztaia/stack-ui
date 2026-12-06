@@ -218,6 +218,12 @@
   .progress.busy > div { opacity: .45; animation: progress-busy 1.4s ease-in-out infinite; }
   @keyframes progress-busy { 50% { opacity: .15; } }
   @media (prefers-reduced-motion: reduce) { .progress > div { transition: none; animation: none; } }
+  .layers { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 2px 12px; max-height: 9.5em; overflow-y: auto; font: 11px var(--mono); }
+  .layers li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; color: var(--muted); }
+  .layers .lbar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .layers .lbar > span { display: block; height: 100%; background: currentColor; }
+  .layers .l-pulling { color: var(--accent); } .layers .l-done { color: var(--ok); } .layers .l-exists { color: var(--faint); }
   .alertbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 9px 14px; border-radius: var(--r);
               margin-bottom: 14px; background: var(--warn-soft); color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
   .alertbar.bad { background: var(--bad-soft); color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
@@ -559,19 +565,30 @@ function render() {
 // ---- the running change: shown on every page, with Cancel when it is a podman-compose command ----
 let OPERATION = null;
 // what the running change says it is doing (core.Operation.progress): a bar of images done when it knows how many,
-// a busy bar when not (Podman gives no byte counts); '' without progress
-function progressHtml(op) {
+// a busy bar when not (Podman gives no byte counts); '' without progress. withLayers: a pull's layers with their
+// state under it (in a dialog; the bar on top keeps to one line)
+const LAYER_STATE = { pulling: 'downloading', waiting: 'waiting', exists: 'already here', done: 'done' };
+const megabytes = (n) => (n / 1e6).toFixed(1);
+function layerHtml(l) {
+  const sized = l.state === 'pulling' && l.total > 0 && l.current >= 0;
+  const bar = sized ? `<span class="lbar"><span style="width:${Math.min(100, Math.round(100 * l.current / l.total))}%"></span></span>` : '<span></span>';
+  const text = sized ? `${megabytes(l.current)} / ${megabytes(l.total)} MB` : esc(LAYER_STATE[l.state] || l.state);
+  return `<li class="l-${esc(l.state)}"><span>${esc(l.id)}</span>${bar}<span>${text}</span></li>`;
+}
+function progressHtml(op, withLayers = false) {
   const p = op && op.progress;
   if (!p) return '';
   const known = p.total > 0 && p.done != null;
-  const pct = known ? Math.min(100, Math.round(100 * p.done / p.total)) : 100;
+  const now = known ? Math.min(p.total, p.done + (p.part > 0 && p.part <= 1 ? p.part : 0)) : 0;   // part: of the next image
+  const pct = known ? Math.min(100, Math.round(100 * now / p.total)) : 100;
   return `<div class="progress${known ? '' : ' busy'}" role="progressbar" aria-label="${esc(p.step)}"${
-    known ? ` aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"` : ''}><div style="width:${pct}%"></div></div>
-    <div class="small muted">${esc(p.step)}${known ? ` ${p.done}/${p.total}` : ''}${p.detail ? ` – ${esc(p.detail)}` : ''}</div>`;
+    known ? ` aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${now}"` : ''}><div style="width:${pct}%"></div></div>
+    <div class="small muted">${esc(p.step)}${known ? ` ${p.done}/${p.total}` : ''}${p.detail ? ` – ${esc(p.detail)}` : ''}</div>${
+    withLayers && p.layers?.length ? `<ul class="layers" aria-label="Layers">${p.layers.map(layerHtml).join('')}</ul>` : ''}`;
 }
 function renderOperation() {
   const bar = $('opbar');
-  document.querySelectorAll('[data-progress]').forEach((el) => { el.innerHTML = progressHtml(OPERATION); });
+  document.querySelectorAll('[data-progress]').forEach((el) => { el.innerHTML = progressHtml(OPERATION, true); });
   if (!OPERATION) { bar.innerHTML = ''; return; }
   const text = OPERATION.text.charAt(0).toUpperCase() + OPERATION.text.slice(1);
   const box = bar.firstElementChild;
