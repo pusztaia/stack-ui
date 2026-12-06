@@ -12,6 +12,24 @@ from . import schedule
 from . import stacks as st
 
 
+def new_images(name: str) -> list[str] | None:
+    """The compose services of the stack whose container runs another image than its tag names now (a pull brought
+    a newer one); None when that cannot be told (a container without a service label, Podman not answering)."""
+    try:
+        rows = st.project_containers(name)
+        tags = {t: rollback.short_id(i.get('Id')) for i in pa.images() for t in i.get('RepoTags') or []}
+    except pa.PodmanError:
+        return None
+    stale = set()
+    for c in rows:
+        service = st.service_of(c)
+        if not service:
+            return None
+        if tags.get(st.canonical(str(c.get('Image') or ''))) != rollback.short_id(c.get('ImageID')):
+            stale.add(service)
+    return sorted(stale)
+
+
 def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dry_run: bool = False,
            pull: bool = True, recreate: bool = False, point: bool = True, trusted: bool = True, before_up=None,
            services: list[str] | None = None, log=print) -> str:
@@ -60,9 +78,20 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
     # with everything present a command that does not finish soon is hung (an unhealthy dependency)
     up_limit = None if pull or st.images_ready(folder, compose_file) else st.LONG_TIMEOUT
     st.set_progress('Recreating containers')
-    st.run_compose(folder, compose_file, env_file,
-                ['up', '-d', *(['--force-recreate'] if pull or recreate else []), *(services or [])], log,
-                timeout=up_limit)
+    stale = new_images(folder.name) if pull and not recreate else None
+    if stale is None:      # a changed secret, or a pull whose effect cannot be told: every container anew
+        st.run_compose(folder, compose_file, env_file,
+                       ['up', '-d', *(['--force-recreate'] if pull or recreate else []), *(services or [])], log,
+                       timeout=up_limit)
+    else:
+        # only the services the pull brought a new image for (podman-compose does not notice one); `up` then
+        # recreates those whose compose config changed and starts the rest, the others keep running
+        changed = [s for s in stale if services is None or s in services]
+        if changed:
+            log('new image: ' + ', '.join(changed))
+            st.run_compose(folder, compose_file, env_file, ['up', '-d', '--no-deps', '--force-recreate', *changed],
+                           log, timeout=up_limit)
+        st.run_compose(folder, compose_file, env_file, ['up', '-d', *(services or [])], log, timeout=up_limit)
     st.save_deployed(folder, compose_file, env_file, log, snap)
     if trusted:
         schedule.approve_hashes(folder.name, st.hashes(snap))

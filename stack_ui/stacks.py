@@ -199,6 +199,15 @@ def stack_label(c: dict) -> str:
     return next((str(labels[k]) for k in (PROJECT_LABEL, 'com.docker.compose.project') if labels.get(k)), '')
 
 
+SERVICE_LABELS = ('io.podman.compose.service', 'com.docker.compose.service')
+
+
+def service_of(c: dict) -> str:
+    """The compose service a container runs ('' when none)."""
+    labels = c.get('Labels') or {}
+    return next((str(labels[k]) for k in SERVICE_LABELS if labels.get(k)), '')
+
+
 def belongs(c: dict, stack: str, names: list[str]) -> bool:
     """The container has one of the stack's container names, or belongs to the compose project of that name."""
     labels = c.get('Labels') or {}

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- *Update.* An update recreates only the containers the pull brought a new image for (and, as podman-compose does,
+  those whose compose config changed, with what depends on them); the others keep running, without an outage. Before,
+  every container of the stack was recreated. When it cannot be told (a container without a compose service label,
+  a changed secret), every container is recreated as before.
+
 ## 1.1.0
 
 - *Tests.* `python tools/test.py` runs the test modules side by side (one process each) and adds up their results:
