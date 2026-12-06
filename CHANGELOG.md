@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2
 
 - *Progress.* The dialog of an *Update*, *Create*, *Roll back* or *Pull* lists the layers of the images being pulled,
   each with its state: waiting, downloading (with a bar and its megabytes, e.g. 59.4 / 118.8 MB), already here (the
