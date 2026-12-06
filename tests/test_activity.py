@@ -8,7 +8,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
-from tests.support import Base, compose_yaml, fresh_server, make_stack
+from tests.support import podman_refuses, Base, compose_yaml, fresh_server, make_stack
 from stack_ui import lifecycle
 
 
@@ -232,7 +232,7 @@ class WatchTest(ActivityBase):
         self.assertEqual(self.warnings(), [('memory-near', 'web', 'started'), ('memory-near', 'web', 'ended')])
 
     def test_podman_not_answering_writes_nothing(self):
-        self.patch(self.ui.pa, 'API_URL', 'http://127.0.0.1:9')
+        self.patch(self.ui.pa, '_connection', podman_refuses)
         self.act.watch_once()
         self.assertEqual(self.entries(), [])
 

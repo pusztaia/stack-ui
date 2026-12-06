@@ -25,6 +25,12 @@ def compose_yaml(container: str, secrets: tuple[str, ...] = ()) -> str:
     return text
 
 
+def podman_refuses(timeout: float):
+    """Stand-in for podman_api._connection: Podman is not there, known at once on every OS (a refused port on
+    127.0.0.1 takes 2 s on Windows, and in WSL it waits for the whole timeout)."""
+    raise ConnectionRefusedError('nothing answers')
+
+
 def make_stack(base: Path, name: str, compose: str, env: str | None = 'TZ=Europe/Budapest\n',
                compose_name: str = 'compose.yaml', env_name: str = '.env') -> Path:
     folder = base / name

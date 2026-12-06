@@ -2,8 +2,9 @@ import os
 import threading
 import unittest
 
+from tests.support import podman_refuses
 from tests.test_rollback import REF, V1, V2, RollbackBase
-from stack_ui import rollback, schedule, stacks as st
+from stack_ui import podman_api as pa, rollback, schedule, stacks as st
 from stack_ui import lifecycle
 
 
@@ -144,7 +145,7 @@ class AutoUpdateTest(AutoUpdateBase):
         self.assertEqual(self.commands(), [])
 
     def test_podman_not_answering_is_a_failed_result(self):
-        self.mock.stop()
+        self.patch(pa, '_connection', podman_refuses)
         r = self.ui.auto_update('web')
         self.assertEqual((r['result'], r['alert']), ('failed', False), r)
 

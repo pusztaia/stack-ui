@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tests import support  # noqa: F401  (sys.path)
+from tests.support import podman_refuses
 from tests.mock_libpod import MockPodman
 from stack_ui import podman_api as pa
 
@@ -69,7 +69,8 @@ class PodmanApiTest(unittest.TestCase):
         self.assertIn('no such container', str(ctx.exception))
 
     def test_unreachable_socket(self):
-        pa.API_URL = 'http://127.0.0.1:1'
+        self.addCleanup(setattr, pa, '_connection', pa._connection)
+        pa._connection = podman_refuses
         with self.assertRaises(pa.PodmanError) as ctx:
             pa.containers()
         self.assertIn('podman.socket', str(ctx.exception))

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- *Tests.* `python tools/test.py` runs the test modules side by side (one process each) and adds up their results:
+  about 35 s instead of 2.5 minutes on Windows, 15 s instead of a minute on Linux; the CI runs it too. A Podman that
+  does not answer is a connection the tests refuse at once (`podman_refuses`), no longer a closed port: Windows
+  retried that for 2 s, and WSL waited for the whole timeout.
+
 ## 1.0.56
 
 - *Stack files.* What a stack's folder holds is read without following a link also in its history: a link a
