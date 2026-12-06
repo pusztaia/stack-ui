@@ -35,7 +35,7 @@ has its own `stacks/CLAUDE.md` and is gitignored: never commit, push or publish 
 
 `page.html` is the whole front end. `client/stack-ui-client.py` deploys from a script (API token). `tools/`:
 `install-pi.py` (SSH installer), `release-notes.py` (a version's CHANGELOG section), `bump.py` (the version bump),
-`podman-sample.py` (a real Podman's answers as a test fixture). `docs/superpowers/`: specs
+`podman-sample.py` (a real Podman's answers as a test fixture), `test.py` (the test modules side by side). `docs/superpowers/`: specs
 and plans of the larger changes.
 
 Rules the code relies on:
@@ -58,18 +58,19 @@ Rules the code relies on:
 ## Tests
 
 ```bash
-python -m unittest discover -s tests          # the whole suite, about 2.5 minutes on Windows and 1 minute on Linux; read the Ran / OK lines
+python tools/test.py                           # the whole suite, its modules side by side: about 35 s on Windows, 15 s on Linux; read the Ran / OK lines
 python -m unittest tests.test_backup          # one module
 python -m ruff check .                         # the linter CI runs first (ruff.toml; `pip install -r requirements-dev.txt`): run it before a commit
 ```
 
 - Run the whole suite after every change and again after a version bump, on Windows **and** on Linux (WSL: copy
-  the checkout without `.git` and `stacks/` to a temp folder there and run `python3 -m unittest discover -s tests`).
+  the checkout without `.git` and `stacks/` to a temp folder there and run `python3 tools/test.py`).
   Windows skips the link and FIFO tests; Linux runs them. From Git Bash, call WSL through PowerShell
   (`wsl bash ...`): Git Bash rewrites `/mnt/...` paths.
 - `tests/support.py`: `Base` gives each test its own stacks folder, data folder (`STACK_UI_DATA` and the settings
   file point into it, so no test can write the real `/data`), mock libpod and fake podman-compose.
-  `fresh_server()` reloads every server part in order; use it instead of `importlib.reload`.
+  `fresh_server()` reloads every server part in order; use it instead of `importlib.reload`. A Podman that does not
+  answer: patch `podman_api._connection` with `podman_refuses`, never a closed port (2 s on Windows, a whole timeout in WSL).
 - `tests/fixtures/podman-5.7/`: what the Pi's real Podman answered, cut down and renamed by `tools/podman-sample.py`;
   `tests/test_podman_sample.py` runs the page's checks on it, and keeps the mock's container fields the same as the
   real ones. To take a new sample (a new Podman), the owner runs on the Pi, read-only:

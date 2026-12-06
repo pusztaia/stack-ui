@@ -288,7 +288,7 @@ Python 3.14, and Node.js for the tests that run the page's script (they are skip
 ```bash
 pip install pyyaml -r requirements-dev.txt
 ruff check .                              # the linter (rules in ruff.toml), as the CI runs it
-python -m unittest discover -s tests -v   # the whole suite
+python tools/test.py                      # the whole suite, its modules side by side (or: python -m unittest discover -s tests)
 ```
 
 The tests use a mock libpod API and a fake podman-compose, never a real Podman. What a real Podman answers is

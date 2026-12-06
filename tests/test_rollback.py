@@ -5,7 +5,7 @@ import shutil
 import threading
 import unittest
 
-from tests.support import Base, compose_yaml, make_stack, fresh_server
+from tests.support import podman_refuses, Base, compose_yaml, make_stack, fresh_server
 from stack_ui import podman_api as pa, rollback, schedule, stacks as st
 from stack_ui import lifecycle
 
@@ -138,7 +138,7 @@ class ProblemsTest(RollbackBase):
 
     def test_podman_not_answering_is_a_problem_not_a_crash(self):
         point = self.point()
-        self.patch(pa, 'API_URL', 'http://127.0.0.1:9')
+        self.patch(pa, '_connection', podman_refuses)
         out = rollback.problems(self.folder, 'compose.yaml', '.env', point)
         self.assertEqual(len(out), 1)
         self.assertIn('Podman', out[0])

@@ -6,7 +6,7 @@ import time
 import types
 import unittest
 
-from tests.support import Base, compose_yaml, make_stack
+from tests.support import podman_refuses, Base, compose_yaml, make_stack
 from stack_ui import stacks as st
 from stack_ui import lifecycle
 
@@ -117,7 +117,7 @@ class RunComposeTest(Base):
     def test_the_time_limit_without_a_container_list_still_ends_cleanly(self):
         self.patch(st, 'OP_TIMEOUT', 1)
         self.hang('up:30')
-        self.patch(st.pa, 'API_URL', 'http://127.0.0.1:9')       # nothing answers there
+        self.patch(st.pa, '_connection', podman_refuses)       # nothing answers there
         with self.assertRaisesRegex(st.StackError, r'did not finish in 1 second$'):
             self.run_up()
 
@@ -280,7 +280,7 @@ class UpLimitTest(Base):
             self.compose(text)
             self.assertFalse(st.images_ready(self.folder, 'compose.yaml'), text)
         self.compose(compose_yaml('web'))
-        self.patch(st.pa, 'API_URL', 'http://127.0.0.1:9')      # Podman cannot be asked
+        self.patch(st.pa, '_connection', podman_refuses)      # Podman cannot be asked
         self.assertFalse(st.images_ready(self.folder, 'compose.yaml'))
 
     def test_up_gets_the_long_limit_when_it_has_images_to_download(self):
