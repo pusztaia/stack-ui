@@ -155,6 +155,8 @@
   .tag.hl { font-size: 11px; padding: 0 6px; }
   .hostline { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; margin: 0 0 12px; font: 12.5px var(--mono); color: var(--muted); }
   .hostline:empty { display: none; }
+  #hostbar { justify-content: flex-end; }
+  #hostbar .hl-n { display: inline-flex; align-items: center; gap: 5px; }
   .bar { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; vertical-align: middle; }
   .bar > i { display: block; height: 100%; }
   .usage .tr { grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 1fr) 80px minmax(190px, 1.6fr) 90px 60px; }
@@ -221,6 +223,8 @@
   .layers { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
             gap: 2px 12px; max-height: 9.5em; overflow-y: auto; font: 11px var(--mono); }
   .layers li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; color: var(--muted); }
+  fieldset.services { border: 1px solid var(--line); border-radius: var(--r); margin: 10px 0 0; padding: 6px 10px 8px; }
+  fieldset.services legend { padding: 0 4px; color: var(--muted); font-size: 12px; }
   .layers .lbar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
   .layers .lbar > span { display: block; height: 100%; background: currentColor; }
   .layers .l-pulling { color: var(--accent); } .layers .l-done { color: var(--ok); } .layers .l-exists { color: var(--faint); }
@@ -278,6 +282,8 @@
   pre.json { max-height: 60vh; overflow: auto; font-size: 12px; }
 
   @media (max-width: 760px) {
+    #hostbar { justify-content: flex-start; gap: 4px 14px; }
+    #hostbar .hl-chips { display: none; }
     .app { grid-template-columns: minmax(0, 1fr); }
     .side { min-width: 0; flex-direction: row; align-items: center; height: auto; z-index: 10; padding: 6px 8px; border-right: 0;
             border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -338,6 +344,7 @@
   <main><div class="content">
     <div id="banner"></div>
     <div id="alertbar"></div>
+    <div class="hostline" id="hostbar"></div>
     <div id="opbar"></div>
     <div id="view"></div>
   </div></main>
@@ -378,6 +385,8 @@ const ICON = {
   containers: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7V5h10v2M7 11v4M11 11v4M15 11v4"/>',
   resources: '<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>',
   health: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
+  ram: '<rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 10v4M10 10v4M14 10v4M18 10v4M5 17v3M19 17v3"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   activity: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   networks: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5m0 0-6 5m6-5 6 5"/>',
   volumes: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
@@ -396,6 +405,7 @@ let IMG_SEL = new Set();                         // the images ticked on the Ima
 let FILTER = 'all'; let QUERY = '';
 let RES = null;                                  // /api/resources: {host, containers, error}
 let HEALTH = null;                               // /api/health: {temperature, load, uptime, disks, podman, level}
+let HOST = null;                                 // /api/host: {memTotal, memUsed, cpu, cpus, temperature} (no Podman call)
 let RES_BUSY = false; let RES_TIMER = null;
 const REFRESH_CHOICES = [0, 5, 10, 30, 60];      // seconds between resource readings; 0: only when asked
 let REFRESH = 10;
@@ -820,10 +830,6 @@ function healthChips() {
   const h = HEALTH;
   if (!h || h.error) return near.join(' ');
   const parts = [...near];
-  if (h.temperature) {
-    const cls = LEVEL_TAG[h.temperature.level];
-    parts.push(`<a href="#/health" class="${cls ? `tag ${cls}` : 'small muted'}" title="CPU temperature">${Math.round(h.temperature.celsius)} °C</a>`);
-  }
   if (h.power && h.power.level !== 'ok') {
     parts.push(`<a href="#/health" class="tag ${LEVEL_TAG[h.power.level]}" title="${esc(powerLines(h.power).join('. '))}">${h.power.level === 'bad' ? 'Power problem' : 'Power dipped'}</a>`);
   }
@@ -835,19 +841,29 @@ function healthChips() {
   }
   return parts.join(' ');
 }
+// the line above every view: the host's numbers (/api/host), then what the Health page warns about (once it was read)
 function hostLine() {
-  const h = RES && RES.host;
+  const h = HOST;
   const chips = healthChips();
-  if (!h) return chips;
-  const cls = memClass(h.memUsed, h.memTotal);
-  return `<span>RAM <span class="${cls ? `tag ${cls}` : 'small'}">${fmtMem(h.memUsed)} / ${fmtMem(h.memTotal)}</span></span>
-    <span>CPU ${fmtCpu(h.cpu)} of ${h.cpus} cores</span>${chips ? `<span>${chips}</span>` : ''}`;
+  const parts = [];
+  if (h?.memTotal) {
+    const cls = memClass(h.memUsed, h.memTotal);
+    parts.push(`<span class="hl-n" title="RAM">${icon('ram')}<span class="${cls ? `tag ${cls}` : 'small'}">${fmtMem(h.memUsed)} / ${fmtMem(h.memTotal)}</span></span>`);
+  }
+  if (h?.cpu != null) parts.push(`<span class="hl-n" title="CPU">${icon('cpu')}${fmtCpu(h.cpu)}</span>`);
+  if (h?.temperature) {
+    const cls = LEVEL_TAG[h.temperature.level];
+    parts.push(`<a href="#/health" class="${cls ? `tag ${cls}` : 'small muted'}" title="CPU temperature">${Math.round(h.temperature.celsius)} °C</a>`);
+  }
+  if (chips) parts.push(`<span class="hl-chips">${chips}</span>`);
+  return parts.join(' ');
 }
+function renderHostBar() { if ($('hostbar')) $('hostbar').innerHTML = hostLine(); }
 const usesResources = () => ROUTE.view === 'stacks' || ROUTE.view === 'resources' || ROUTE.view === 'health' || (ROUTE.view === 'detail' && ROUTE.tab === 'summary');
 // new numbers without redrawing the view: a redraw every few seconds would take the keyboard focus and a text selection away
 function refreshResourceCells() {
-  if (ROUTE.view === 'stacks' && $('hostline')) {
-    $('hostline').innerHTML = hostLine();
+  renderHostBar();
+  if (ROUTE.view === 'stacks' && $('table')) {
     document.querySelectorAll('#table [data-row]').forEach((row) => {
       const s = stackOf(row.dataset.row);
       const cell = row.querySelector('.c-mem');
@@ -874,11 +890,23 @@ async function loadResources() {
   trackNear();
   refreshResourceCells();
 }
+let HOST_BUSY = false;
+async function loadHost() {
+  if (HOST_BUSY) return;
+  HOST_BUSY = true;
+  HOST = await api('/api/host').catch(() => HOST);
+  HOST_BUSY = false;
+  renderHostBar();
+}
+function refreshNumbers() {
+  loadHost();
+  if (usesResources()) loadResources();
+}
 function scheduleResources() {
   clearInterval(RES_TIMER);
-  RES_TIMER = REFRESH ? setInterval(() => { if (!document.hidden && usesResources()) loadResources(); }, REFRESH * 1000) : null;
+  RES_TIMER = REFRESH ? setInterval(() => { if (!document.hidden) refreshNumbers(); }, REFRESH * 1000) : null;
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && REFRESH && usesResources()) loadResources(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && REFRESH) refreshNumbers(); });
 
 // ---------- stacks list ----------
 const FILTERS = [
@@ -914,7 +942,6 @@ function viewStacks() {
       </div>
     </div>
     <div class="chips" id="chips" role="toolbar" aria-label="Show"></div>
-    <div class="hostline" id="hostline"></div>
     <div class="table stacks" id="table"></div>
     <div id="selbar"></div>`;
   $('q').addEventListener('input', (e) => { QUERY = e.target.value; renderTable(); });
@@ -995,7 +1022,6 @@ function renderTable() {
   $('stacks-sub').textContent = LOAD_ERROR ? 'The stacks could not be read.'
     : 'The compose stacks of this host (STACKS_DIR), run with podman-compose. An update sends these files.'
       + (INFO.hideUndeployed ? ' Folders without containers are not listed.' : '');
-  $('hostline').innerHTML = hostLine();
   $('chips').innerHTML = FILTERS.map(([k, label, f]) => {
     const n = listedStacks().filter(f).length;
     if (k !== 'all' && !n && FILTER !== k) return '';
@@ -1469,6 +1495,27 @@ async function showDelete(name) {
   });
 }
 
+// an update of some of the stack's services (one image of several): those the last check found a newer image for
+// are ticked (all when it found none); only while the files are the deployed ones (p.partial), else the whole stack
+function serviceChoiceHtml(name, p) {
+  if (p.action !== 'update' || (p.services || []).length < 2) return '';
+  if (!p.partial) {
+    return '<p class="muted small">Every service is updated: the files changed since the last deploy, or it has no record of one.</p>';
+  }
+  const images = UPDATES.stacks[name]?.images || [];
+  const newer = (s) => s.containers.some((c) => images.some((i) => i.container === c && i.status === 'update'));
+  const any = p.services.some(newer);
+  return `<fieldset class="services"><legend>Services to update</legend>${p.services.map((s) =>
+    `<label class="check"><input type="checkbox" data-service="${esc(s.name)}"${!any || newer(s) ? ' checked' : ''}> <span><b>${
+      esc(s.name)}</b> <span class="muted small">${esc(s.image)}</span>${newer(s) ? ' <span class="tag t-warn">Update available</span>' : ''}</span></label>`).join('')}</fieldset>`;
+}
+// the services ticked in the dialog; undefined for the whole stack (no choice, or all of them ticked)
+function chosenServices() {
+  const boxes = [...document.querySelectorAll('#dlg-body [data-service]')];
+  const ticked = boxes.filter((b) => b.checked).map((b) => b.dataset.service);
+  return boxes.length && ticked.length < boxes.length ? ticked : undefined;
+}
+
 async function startDeploy(name) {
   openDialog(`Update ${name}`, '<p class="muted">Checking…</p>');
   let p;
@@ -1489,7 +1536,8 @@ async function startDeploy(name) {
     ? `<p>Creates <b>${esc(name)}</b> ${where} from the compose file and variables stored here.
          The host directories must exist: create them before the first deploy.</p>`
     : `<p>Updates <b>${esc(name)}</b> ${where} with the compose file and variables stored here.</p>
-       <label class="check"><input type="checkbox" id="pull" checked> <span>Pull the newest images first</span></label>`;
+       <label class="check"><input type="checkbox" id="pull" checked> <span>Pull the newest images first</span></label>
+       ${serviceChoiceHtml(name, p)}`;
   if (p.warnings?.length) {
     body += `<div class="warn-note">Worth a look:<ul class="plain">${p.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
   }
@@ -1502,11 +1550,15 @@ async function startDeploy(name) {
   openDialog(title, body, `<button data-close>Cancel</button><button class="primary" id="go">${create ? 'Create' : 'Update'}</button>`);
   const goBtn = $('go');
   const remove = $('remove');
-  if (remove) { goBtn.disabled = true; remove.addEventListener('change', () => { goBtn.disabled = !remove.checked; }); }
+  const ready = () => { goBtn.disabled = Boolean(remove && !remove.checked) || chosenServices()?.length === 0; };
+  remove?.addEventListener('change', ready);
+  document.querySelectorAll('#dlg-body [data-service]').forEach((b) => b.addEventListener('change', ready));
+  ready();
   goBtn.addEventListener('click', async () => {
     goBtn.disabled = true;
     goBtn.textContent = create ? 'Creating…' : 'Updating…';
-    const payload = { pull: $('pull') ? $('pull').checked : true, remove: remove && remove.checked ? p.blocking.map((c) => c.name) : [] };
+    const payload = { pull: $('pull') ? $('pull').checked : true, remove: remove && remove.checked ? p.blocking.map((c) => c.name) : [],
+      services: chosenServices() };
     try {
       const r = await watchProgress(api(`/api/stacks/${enc(name)}/deploy`, { method: 'POST', body: JSON.stringify(payload) }));
       if (r.ok) { closeDialog(); toast(`${create ? 'Created' : 'Updated'} ${name}`); }
@@ -2618,6 +2670,7 @@ $('theme').addEventListener('click', () => {
 scheduleResources();
 render();
 load();
+loadHost();
 pollOperation();
 </script>
 </body>

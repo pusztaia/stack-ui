@@ -104,6 +104,12 @@ class PageEscapeTest(Base):
         self.patch(ui.core, 'CURRENT', ui.core.Operation('deploy', bad))
         self.check([('settings', True), ('stacks', True), ('stacks/web', True)])
 
+    def test_the_services_of_an_update_are_escaped(self):
+        # the Update dialog lists the services to choose from (their names and images come from the compose file)
+        # while the stack's files are the deployed ones
+        self.ui.st.save_deployed(self.stacks / 'web', 'compose.yaml', '.env')
+        self.check([("call:startDeploy('web')", True)])
+
     def test_podmans_error_messages_are_escaped(self):
         for method, path in (('GET', '/containers/json'), ('GET', '/images/json'), ('GET', '/networks/json')):
             self.mock.fail[(method, path)] = (500, PAYLOADS['img'] + PAYLOADS['svg'] + PAYLOADS['script'])

@@ -64,6 +64,10 @@ class PageTest(Base):
             self.assertIn(name, page)
         # the numbers come with the resources reading, and the page is redrawn when they arrive
         self.assertIn("ROUTE.view === 'health'", page)
+        # the host's line sits above every view (not in the Stacks view only) and reads the light /api/host
+        self.assertIn('<div class="hostline" id="hostbar"></div>', page)
+        self.assertNotIn('id="hostline"', page)
+        self.assertIn("api('/api/host')", page)
 
     def test_the_power_row_and_the_power_chip(self):
         with urllib.request.urlopen(self.base + '/', timeout=10) as r:

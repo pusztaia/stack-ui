@@ -161,8 +161,11 @@ def route(method: str, path: str, run: Callable, **kw) -> Route:
 
 def deploy_route(args, data, query):
     remove = [str(x) for x in data.get('remove') or []]
+    services = data.get('services')
+    if services is not None and not isinstance(services, list):
+        raise ValueError('services: a list of the compose services to update')
     return run_deploy(args[0], bool(data.get('pull', True)), remove, bool(data.get('onlyUpdate')),
-                      bool(data.get('recreate')))
+                      bool(data.get('recreate')), services)
 
 
 def logs_route(args, data, query):
@@ -195,6 +198,7 @@ ROUTES = [
     route('GET', 'drift', lambda a, d, q: drift()),
     route('GET', 'resources', lambda a, d, q: resources()),
     route('GET', 'health', lambda a, d, q: health_info()),
+    route('GET', 'host', lambda a, d, q: host_info()),
     route('GET', 'activity', lambda a, d, q: activity.listing(q)),
     # the page's own state: a backup (it holds the API token's hash: the page only)
     route('GET', 'backup', lambda a, d, q: backups.view(), page_only=True),

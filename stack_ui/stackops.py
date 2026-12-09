@@ -73,18 +73,42 @@ def blocking_rows(containers: list[dict]) -> list[dict]:
     return [{'name': st.cname(c), 'state': c.get('State'), 'image': c.get('Image')} for c in containers]
 
 
+def partial_allowed(folder: Path, compose_file: str, env_file: str | None) -> bool:
+    """Whether some of the stack's services may be updated alone: only while its files are the ones it was last
+    deployed with (otherwise the others would keep an older configuration the deploy record calls applied)."""
+    d = st.deployed_diff(folder, compose_file, env_file, core.SOURCE)
+    return d is not None and not st.has_differences(d)
+
+
 def plan(name: str) -> dict:
     folder, compose_file, env_file = find_module(name)
-    require_podman_state()
+    snap = require_podman_state()
     p = st.plan(folder, compose_file, env_file)
+    rows = st.project_containers(name, snap['containers'])
+    services = [{'name': s, 'image': image, 'containers': sorted(st.cname(c) for c in rows if st.service_of(c) == s)}
+                for s, image in sorted((st.service_images(folder, compose_file, env_file) or {}).items())]
     return {'action': p['action'], 'blocking': blocking_rows(p['blocking']), 'missingSecrets': p['missing_secrets'],
+            'services': services, 'partial': p['action'] == 'update' and partial_allowed(folder, compose_file, env_file),
             'errors': p['errors'], 'warnings': p['warnings']}
 
 
-def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = False, recreate: bool = False) -> dict:
+def chosen_services(folder: Path, compose_file: str, env_file: str | None, services) -> list[str] | None:
+    """The services an update of some of them names, checked; None for the whole stack (all of them named)."""
+    known = st.service_images(folder, compose_file, env_file) or {}
+    if not isinstance(services, list) or not services or not all(isinstance(s, str) and s in known for s in services):
+        raise ValueError('the services to update: some of ' + ', '.join(sorted(known)))
+    if set(services) == set(known):
+        return None
+    if not partial_allowed(folder, compose_file, env_file):
+        raise ValueError('the files changed since the last deploy (or it has no record): update the whole stack')
+    return sorted(set(services))
+
+
+def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = False, recreate: bool = False,
+               services: list[str] | None = None) -> dict:
     """Deploy with podman-compose; containers in the way go only if all of them are named in remove.
     only_update: nothing is created, a stack that is not deployed is skipped. recreate: recreate the containers
-    without a pull (after a secret changed)."""
+    without a pull (after a secret changed). services: only these are pulled and brought up (chosen_services)."""
     folder, compose_file, env_file = find_module(name)
     log: list[str] = []
 
@@ -102,7 +126,10 @@ def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = Fal
             if only_update and not deployed(name, snap):
                 op.note('skipped', 'not deployed yet')
                 return {'ok': False, 'log': ['not deployed yet: skipped']}
-            lifecycle.deploy(folder, compose_file, env_file, pull=pull, recreate=recreate, approve=approve, log=log.append)
+            if services is not None:
+                services = chosen_services(folder, compose_file, env_file, services)
+            lifecycle.deploy(folder, compose_file, env_file, pull=pull, recreate=recreate, approve=approve,
+                             services=services, log=log.append)
             return {'ok': True, 'log': log}
         except (st.StackError, pa.PodmanError, ValueError) as exc:
             op.note('failed', str(exc))

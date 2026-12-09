@@ -137,6 +137,32 @@ def resources() -> dict:
     return {'host': host, 'containers': containers, 'error': '; '.join(dict.fromkeys(errors))}
 
 
+def host_info() -> dict:
+    """{memTotal, memUsed, cpu, cpus, temperature: {celsius, level} | None} for the line on top of every view: only
+    /proc and /sys, no Podman call (None for what could not be read; cpu is None for a moment on a first call)."""
+    with RESOURCES_LOCK:
+        try:
+            cpu_now: tuple[int, int, int] | None = read_cpu_times()
+        except (OSError, ValueError, IndexError):
+            cpu_now = None
+        cpu = host_cpu_percent(cpu_now) if cpu_now else None
+        if cpu_now and cpu is None:
+            pause()
+            try:
+                cpu_now = read_cpu_times()
+                cpu = host_cpu_percent(cpu_now)
+            except (OSError, ValueError, IndexError):
+                pass
+    try:
+        mem_total, mem_used = read_meminfo()
+    except (OSError, ValueError, KeyError):
+        mem_total = mem_used = None
+    celsius = hl.read_temperature()
+    return {'memTotal': mem_total, 'memUsed': mem_used, 'cpu': cpu,
+            'cpus': cpu_now[2] if cpu_now else (os.cpu_count() or 1),
+            'temperature': {'celsius': celsius, 'level': hl.temperature_level(celsius)} if celsius is not None else None}
+
+
 def health_info() -> dict:
     """The host's health (see health.py). The disks: the root file system, the stacks folder and every path named in
     STACK_UI_HEALTH_PATHS (comma separated); a file system shows once."""

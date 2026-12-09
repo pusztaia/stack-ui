@@ -1,7 +1,8 @@
 // Does the page escape what the server tells it? node tests/page_escape.js <page.js> <base url> <config.json>
 // The page's <script> (tests/test_page_escape.py writes it) runs in a sandbox whose DOM swallows everything but records
 // every HTML string that is assigned (innerHTML, outerHTML, insertAdjacentHTML). Its fetch goes to the real server of the
-// test, which is filled with hostile text (config.payloads). Each route in config.routes ({path, expect}) is rendered (one
+// test, which is filled with hostile text (config.payloads). Each route in config.routes ({path, expect}) is rendered (a
+// path "call:<code>" runs that code instead: a dialog; one
 // that expects hostile text is waited for until the escaped text shows, at most 8 s); the output is one JSON
 // line: {violations: [...], seen: {route: true}} where a violation is a payload that reached the HTML unescaped and `seen`
 // lists the routes whose HTML contains the payloads escaped (so a pass is not just "nothing was rendered").
@@ -58,8 +59,12 @@ const page = (code) => vm.runInContext(code, sandbox);
   const showsEscaped = (route) => log.some((l) => l.route === route && escaped.some((e) => l.html.includes(e)));
   for (const { path: route, expect } of config.routes) {
     current = route;
-    sandbox.location.hash = '#/' + route;
-    try { page('render()'); } catch (e) { console.error(`route ${route}: ${e.message}`); }
+    if (route.startsWith('call:')) {   // a dialog, not a view: "call:startDeploy('web')" runs that code
+      try { page(route.slice(5)); } catch (e) { console.error(`${route}: ${e.message}`); }
+    } else {
+      sandbox.location.hash = '#/' + route;
+      try { page('render()'); } catch (e) { console.error(`route ${route}: ${e.message}`); }
+    }
     try { await page('pollOperation()'); } catch (e) { console.error(`poll on ${route}: ${e.message}`); }   // the bars on every view
     const until = Date.now() + 8000;
     if (expect) {

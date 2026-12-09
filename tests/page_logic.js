@@ -187,6 +187,35 @@ check('progressHtml: a layer that downloads shows its bytes, and the bar counts 
   }
 });
 
+check('hostLine: the host RAM, CPU and temperature from /api/host, on every view', () => {
+  page("HOST = { memTotal: 4e9, memUsed: 1.9e9, cpu: 44.6, cpus: 4, temperature: { celsius: 55.2, level: 'ok' } }; HEALTH = null; RES = null");
+  const line = page('hostLine()');
+  for (const want of ['title="RAM"', 'title="CPU"', '44.6 %', '55 °C']) if (!line.includes(want)) throw new Error(`missing ${want}: ${line}`);
+  if (line.includes('cores') || line.includes('>RAM') || line.includes('>CPU')) throw new Error(`a pictogram, not a word: ${line}`);
+  page("HOST.temperature.level = 'bad'");
+  if (!page('hostLine()').includes('tag t-bad')) throw new Error('a hot CPU is not marked');
+  page('HOST = null');
+  eq(page('hostLine()'), '');
+});
+
+check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {
+  const plan = (partial) => JSON.stringify({ action: 'update', partial, services: [
+    { name: 'app', image: 'docker.io/x/app:1', containers: ['web-app'] }, { name: 'db', image: 'docker.io/x/db:2', containers: ['web-db'] }] });
+  page("UPDATES = { checkedAt: 'x', stacks: { web: { status: 'update', images: [{ container: 'web-db', status: 'update' }] } } }");
+  const html = page(`serviceChoiceHtml('web', ${plan(true)})`);
+  for (const want of ['data-service="app"', 'data-service="db" checked', 'docker.io/x/db:2', 'Update available']) {
+    if (!html.includes(want)) throw new Error(`missing ${want}: ${html}`);
+  }
+  if (html.includes('data-service="app" checked')) throw new Error(`app has no newer image: ${html}`);
+  page("UPDATES = { checkedAt: '', stacks: {} }");
+  const all = page(`serviceChoiceHtml('web', ${plan(true)})`);
+  if (!all.includes('data-service="app" checked') || !all.includes('data-service="db" checked')) throw new Error(`none known: all ticked: ${all}`);
+  const locked = page(`serviceChoiceHtml('web', ${plan(false)})`);
+  if (locked.includes('data-service') || !locked.includes('Every service is updated')) throw new Error(locked);
+  eq(page(`serviceChoiceHtml('web', { action: 'update', partial: true, services: [{ name: 'a', image: 'i', containers: [] }] })`), '');
+  eq(page(`serviceChoiceHtml('web', { action: 'create', partial: false, services: [] })`), '');
+});
+
 check('progressHtml: a pull\'s layers with their state in a dialog, not in the bar on top', () => {
   const op = `{ progress: { step: 'Pulling images', detail: 'x', done: 0, total: 1, layers: [
     { id: 'aaaaaaaaaaaa', state: 'pulling' }, { id: 'bbbbbbbbbbbb', state: 'exists' }, { id: 'cccccccccccc', state: 'done' }] } }`;
