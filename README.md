@@ -13,7 +13,9 @@ write it.
   your files (every save keeps the previous version in `.history/`, a save shows its diff first; a running stack is
   updated with every save, restore or file delete on the page, so its folder stays what runs); create, update
   (pull, then only the containers that got a new image or a changed config are recreated: the others keep
-  running), start, stop, delete (the containers, and, if you tick it, the stack's folder too: the dialog lists
+  running; a stack of several images can update some of its services: the dialog ticks those *Check for updates*
+  found a newer image for, while the files are the ones last deployed), start, stop, delete (the containers, and, if
+  you tick it, the stack's folder too: the dialog lists
   what the folder holds first; a stack without containers can be deleted that way as well); an update keeps the
   previous state as a rollback point, and *Roll back…* returns the files, the image names and the containers to
   it (no download; volumes and host data are not touched);
@@ -47,7 +49,8 @@ write it.
 - **Images**: sizes and users; pull, tag, remove (only unused: tick several to remove them at once, *Select untagged*
   ticks the leftovers of pulls).
 - **Resources**: the CPU and memory of every running container and of the host; also on the Stacks list (a
-  *Memory* column and a line with the host's RAM and CPU) and on a stack's Summary tab. A container near its
+  *Memory* column) and on a stack's Summary tab; the host's RAM, CPU and temperature stay on top of every view
+  (read from `/proc` and `/sys` alone, without asking Podman: `GET /api/host`). A container near its
   memory limit turns yellow (80 %), then red (95 %). Refreshed every 10 seconds by default; *Settings* has the
   choice (off, 5, 10, 30, 60 seconds), kept in the browser. The page asks Podman for the numbers; nothing is
   stored.
@@ -61,7 +64,8 @@ write it.
   memory*: raise its limit in the env file.
   Before that: a container whose readings show it at or above 90 % of its memory limit for 30 seconds gets a yellow
   *Memory near limit* (in the header and on the Health page); the usage leaves out the page cache the kernel can drop.
-  The Stacks list shows the temperature, and a disk that is filling up, next to the host's RAM and CPU. What the
+  The line on top shows a disk that is filling up, a restart loop or a power problem next to the host's numbers
+  (on the views that read the resources; a phone shows only the numbers). What the
   container cannot read (no thermal zone in a virtual machine) shows as not available; the rest still works.
   On a Raspberry Pi it also reads the firmware's flags: under-voltage and throttling right now (red) or since boot
   (yellow), the usual sign of a weak power supply; the Stacks list shows a *Power problem* tag only then.

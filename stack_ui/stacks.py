@@ -495,9 +495,18 @@ class PullProgress:
 
 
 def pull_images(folder: Path, compose_file: str, env_file: str | None, services: list[str] | None = None) -> list[str] | None:
-    """The images a pull fetches, as podman-compose resolves them (the env file's values put into the compose
-    file): those of the (named) services that are neither built here nor kept (pull_policy: never), each once;
-    None when the compose file cannot be read."""
+    """The images a pull fetches: those of the (named) services, each once; None when the compose file cannot be
+    read."""
+    found = service_images(folder, compose_file, env_file)
+    if found is None:
+        return None
+    return sorted({image for name, image in found.items() if services is None or name in services})
+
+
+def service_images(folder: Path, compose_file: str, env_file: str | None) -> dict[str, str] | None:
+    """The services that pull an image, with it, as podman-compose resolves them (the env file's values put into
+    the compose file): those neither built here nor kept (pull_policy: never); None when the compose file cannot
+    be read."""
     raw = read_plain(folder / compose_file)
     env = read_plain(folder / env_file) if env_file else None
     try:
@@ -507,9 +516,9 @@ def pull_images(folder: Path, compose_file: str, env_file: str | None, services:
     if not isinstance(data, dict) or not isinstance(data.get('services'), dict):
         return None
     data = preflight.resolve(data, env.decode('utf-8', 'replace') if env is not None else None)
-    return sorted({str(s['image']) for name, s in data['services'].items()
-                   if isinstance(s, dict) and isinstance(s.get('image'), str) and s['image'] and not s.get('build')
-                   and s.get('pull_policy') != 'never' and (services is None or name in services)})
+    return {str(name): str(s['image']) for name, s in data['services'].items()
+            if isinstance(s, dict) and isinstance(s.get('image'), str) and s['image'] and not s.get('build')
+            and s.get('pull_policy') != 'never'}
 
 
 API_REF = re.compile(r'^(?:[a-z0-9-]+\.[a-z0-9.-]+|localhost)(?::\d+)?/[a-z0-9._/-]+(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- *Every view.* The host's RAM, CPU and temperature sit on top of every view, not only on the Stacks list, RAM and
+  CPU as pictograms (the number of cores is no longer shown). A new
+  `GET /api/host` reads them from `/proc` and `/sys` alone (no Podman call), so the other views refresh them cheaply;
+  the warnings (a full disk, a restart loop, a power problem, a container near its memory limit) stay next to them.
+  A phone shows only the numbers.
+- *Update.* A stack of several images can update some of its services: the *Update* dialog lists the services that
+  pull an image, with it, and ticks those the last *Check for updates* found a newer image for (all of them when it
+  found none). Only the ticked ones are pulled and brought up; the others keep running. Offered only while the
+  stack's files are the ones it was last deployed with (else the others would keep an older configuration the deploy
+  record calls applied): then the whole stack is updated, and the dialog says why. The API takes `services` (a list
+  of compose service names) on `POST /api/stacks/<name>/deploy`; a name that is no service pulling an image is refused.
+
 ## 1.1.2
 
 - *Progress.* The dialog of an *Update*, *Create*, *Roll back* or *Pull* lists the layers of the images being pulled,

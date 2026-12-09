@@ -179,3 +179,31 @@ class UsageApiTest(Base):
             urllib.request.urlopen(bad, timeout=10)
         self.assertEqual(ctx.exception.code, 401)
         ctx.exception.close()
+
+
+class HostTest(Base):
+    """/api/host: the host's memory, CPU and temperature for the line on top of every view, without asking Podman."""
+    def setUp(self):
+        super().setUp()
+        self.ui = fresh_server()
+        (self.tmp / 'meminfo').write_text(MEMINFO)
+        (self.tmp / 'stat').write_text(proc_stat(100, 100, 800))
+        (self.tmp / 'temp').write_text('55123\n')
+        self.patch(self.ui.usage, 'PROC_MEMINFO', self.tmp / 'meminfo')
+        self.patch(self.ui.usage, 'PROC_STAT', self.tmp / 'stat')
+        self.patch(self.ui.usage.hl, 'THERMAL', self.tmp / 'temp')
+        self.patch(self.ui.usage, 'pause', lambda: (self.tmp / 'stat').write_text(proc_stat(200, 100, 1700)))
+
+    def test_memory_cpu_and_temperature_without_podman(self):
+        self.patch(self.ui.pa, '_connection', lambda *a, **k: self.fail('Podman was asked'))
+        self.assertEqual(self.ui.host_info(), {'memTotal': HOST_MEM, 'memUsed': HOST_USED, 'cpu': 10.0, 'cpus': 4,
+                                               'temperature': {'celsius': 55.1, 'level': 'ok'}})
+
+    def test_what_cannot_be_read_is_none(self):
+        self.patch(self.ui.usage, 'PROC_MEMINFO', self.tmp / 'missing')
+        self.patch(self.ui.usage.hl, 'THERMAL', self.tmp / 'missing')
+        r = self.ui.host_info()
+        self.assertEqual((r['memTotal'], r['memUsed'], r['temperature'], r['cpus']), (None, None, None, 4))
+
+    def test_the_route(self):
+        self.assertEqual(self.ui.find_route('GET', ['api', 'host'])[0].path, ('host',))
