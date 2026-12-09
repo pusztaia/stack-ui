@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.3
 
 - *Every view.* The host's RAM, CPU and temperature sit on top of every view, not only on the Stacks list, RAM and
   CPU as pictograms (the number of cores is no longer shown). A new
