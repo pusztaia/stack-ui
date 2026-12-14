@@ -48,7 +48,7 @@
   /* layout */
   .app { display: grid; grid-template-columns: 76px minmax(0, 1fr); min-height: 100vh; }
   .side { background: var(--nav); border-right: 1px solid var(--line); display: flex; flex-direction: column;
-          gap: 4px; padding: 12px 8px; position: sticky; top: 0; height: 100vh; }
+          gap: 4px; padding: 12px 8px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .brand { display: grid; place-items: center; height: 40px; margin-bottom: 10px; color: var(--accent); }
   .brand img { width: 34px; height: 34px; display: block; }
   .nav-a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px; border-radius: var(--r);
@@ -98,6 +98,11 @@
     font: inherit; width: 100%; padding: 7px 10px; border-radius: var(--r); border: 1px solid var(--line);
     background: var(--code); color: var(--text); }
   input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); max-width: 100%; }
+  input[type="file"]::file-selector-button { font: inherit; margin-right: 10px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); padding: 6px 12px; border-radius: var(--r); cursor: pointer; }
+  input[type="file"]::file-selector-button:hover { border-color: var(--accent); background: var(--hover); }
+  input[type="file"]:disabled::file-selector-button { opacity: .5; cursor: default; }
   .field { display: block; margin: 12px 0; } .field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
   label.check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
 
@@ -175,7 +180,7 @@
             border-radius: 6px; box-shadow: var(--shadow); }
 
   /* detail */
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; overflow-y: hidden; }
   .tabs a { padding: 8px 14px; font: 12.5px var(--mono); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
   .tabs a:hover { color: var(--text); }
   .tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -281,11 +286,26 @@
   .ports { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
   pre.json { max-height: 60vh; overflow: auto; font-size: 12px; }
 
+  /* a tablet: the stacks list as cards, so its actions are not off to the right */
+  @media (max-width: 900px) {
+    .stacks .th { display: none; }
+    .stacks .tr { grid-template-columns: 22px 30px minmax(0, 1fr) auto;
+                  grid-template-areas: "sel state name name" "sel state act act" "sel state cont cont" "sel state mem mem" "sel state drift img"; gap: 6px 10px; }
+    .stacks .c-act { justify-content: flex-start; margin-left: -6px; }   /* under the name: its first icon lines up with it */
+    /* the stacks list's areas only: other tables use c-name too (a named area they lack breaks their grid) */
+    .stacks .c-sel { grid-area: sel; } .stacks .c-state { grid-area: state; } .stacks .c-name { grid-area: name; } .stacks .c-cont { grid-area: cont; }
+    .stacks .c-drift { grid-area: drift; } .stacks .c-img { grid-area: img; justify-self: start; } .stacks .c-act { grid-area: act; } .stacks .c-mem { grid-area: mem; }
+    .c-drift > .muted, .c-img > .muted, .c-mem > .muted { display: none; }
+  }
+  /* a finger: icon buttons of 44 px */
+  @media (pointer: coarse) {
+    button.icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+  }
   @media (max-width: 760px) {
     #hostbar { justify-content: flex-start; gap: 4px 14px; }
     #hostbar .hl-chips { display: none; }
-    .app { grid-template-columns: minmax(0, 1fr); }
-    .side { min-width: 0; flex-direction: row; align-items: center; height: auto; z-index: 10; padding: 6px 8px; border-right: 0;
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }   /* else the menu row takes a share of the height */
+    .side { min-width: 0; flex-direction: row; align-items: center; height: auto; overflow-y: visible; z-index: 10; padding: 6px 8px; border-right: 0;
             border-bottom: 1px solid var(--line); overflow-x: auto; }
     .brand { margin: 0 4px 0 2px; height: auto; }
     .brand img { width: 28px; height: 28px; }
@@ -297,13 +317,6 @@
     .search { min-width: 0; flex: 1 1 100%; }
     .head-actions { width: 100%; }
     .table .th { display: none; }
-    .stacks .tr { grid-template-columns: 22px 30px minmax(0, 1fr) auto;
-                  grid-template-areas: "sel state name name" "sel state act act" "sel state cont cont" "sel state mem mem" "sel state drift img"; gap: 6px 10px; }
-    .stacks .c-act { justify-content: flex-start; margin-left: -6px; }   /* under the name: its first icon lines up with it */
-    /* the stacks list's areas only: other tables use c-name too (a named area they lack breaks their grid) */
-    .stacks .c-sel { grid-area: sel; } .stacks .c-state { grid-area: state; } .stacks .c-name { grid-area: name; } .stacks .c-cont { grid-area: cont; }
-    .stacks .c-drift { grid-area: drift; } .stacks .c-img { grid-area: img; justify-self: start; } .stacks .c-act { grid-area: act; } .stacks .c-mem { grid-area: mem; }
-    .c-drift > .muted, .c-img > .muted, .c-mem > .muted { display: none; }
     .images .tr { grid-template-columns: 22px minmax(0, 1fr) auto auto; grid-template-areas: "isel iname iupd iact" "isel iused iused iused" "isel isize icreated icreated"; gap: 4px 10px; }
     .i-sel { grid-area: isel; } .i-act { grid-area: iact; }
     .i-name { grid-area: iname; } .i-upd { grid-area: iupd; } .i-used { grid-area: iused; } .i-size { grid-area: isize; }
