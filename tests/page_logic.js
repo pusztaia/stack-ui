@@ -191,11 +191,18 @@ check('hostLine: the host RAM, CPU and temperature from /api/host, on every view
   page("HOST = { memTotal: 4e9, memUsed: 1.9e9, cpu: 44.6, cpus: 4, temperature: { celsius: 55.2, level: 'ok' } }; HEALTH = null; RES = null");
   const line = page('hostLine()');
   for (const want of ['title="RAM"', 'title="CPU"', '44.6 %', '55 °C']) if (!line.includes(want)) throw new Error(`missing ${want}: ${line}`);
-  if (line.includes('cores') || line.includes('>RAM') || line.includes('>CPU')) throw new Error(`a pictogram, not a word: ${line}`);
+  if (line.includes('cores')) throw new Error(`no number of cores: ${line}`);
+  // a pictogram on screen; a screen reader still hears the word
+  for (const want of ['<span class="sr">RAM</span>', '<span class="sr">CPU</span>']) if (!line.includes(want)) throw new Error(`missing ${want}: ${line}`);
   page("HOST.temperature.level = 'bad'");
   if (!page('hostLine()').includes('tag t-bad')) throw new Error('a hot CPU is not marked');
   page('HOST = null');
   eq(page('hostLine()'), '');
+});
+
+check('imageHtml: an image name breaks after / and :, never inside a word, and stays escaped', () => {
+  eq(page("imageHtml('docker.io/library/nginx:latest')"), 'docker.io/<wbr>library/<wbr>nginx:<wbr>latest');
+  eq(page("imageHtml('<b>/x')"), '&lt;b&gt;/<wbr>x');
 });
 
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {

@@ -7,6 +7,9 @@
   shows cards, so a tablet sees each stack's actions without scrolling sideways; on a touch screen the icon buttons
   are 44 px; the tab bar of a stack no longer shows a vertical scroll bar; the file pickers' button looks like the
   page's buttons.
+- *Polish.* An image name breaks after `/` and `:`, not inside a word; the Stacks view's reload button is the last
+  of its head, as on the other views; Resources says Podman gave no numbers instead of "No container is running"
+  when the reading failed; a screen reader hears "RAM" and "CPU" in the line on top (pictograms on screen).
 
 ## 1.1.3
 

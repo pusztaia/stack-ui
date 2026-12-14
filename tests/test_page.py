@@ -238,3 +238,13 @@ class LayoutTest(Base):
 
     def test_the_file_pickers_button_looks_like_the_pages_buttons(self):
         self.assertIn('::file-selector-button', self.page)
+
+    def test_the_reload_button_is_the_last_of_the_stacks_head(self):
+        # on every other view it is the rightmost of the head's buttons
+        head = self.page[self.page.index('function viewStacks'):]
+        head = head[:head.index('</div>\n    </div>')]
+        self.assertGreater(head.index('id="reload"'), head.index('id="check-updates"'))
+
+    def test_the_resources_view_does_not_say_nothing_runs_when_podman_did_not_answer(self):
+        self.assertIn('No numbers from Podman', self.page)
+        self.assertIn('.sr {', self.page)   # the visually hidden words of the host line

@@ -162,6 +162,7 @@
   .hostline:empty { display: none; }
   #hostbar { justify-content: flex-end; }
   #hostbar .hl-n { display: inline-flex; align-items: center; gap: 5px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* for a screen reader only */
   .bar { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; vertical-align: middle; }
   .bar > i { display: block; height: 100%; }
   .usage .tr { grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 1fr) 80px minmax(190px, 1.6fr) 90px 60px; }
@@ -377,6 +378,8 @@ const AUTH = __AUTH__;
 const SOURCE = '__SOURCE__';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// an image name breaks after / and : (inside a word it read badly: "ngi / nx:latest")
+const imageHtml = (name) => esc(name).replace(/([/:])/g, '$1<wbr>');
 const enc = encodeURIComponent;
 
 const ICON = {
@@ -861,9 +864,9 @@ function hostLine() {
   const parts = [];
   if (h?.memTotal) {
     const cls = memClass(h.memUsed, h.memTotal);
-    parts.push(`<span class="hl-n" title="RAM">${icon('ram')}<span class="${cls ? `tag ${cls}` : 'small'}">${fmtMem(h.memUsed)} / ${fmtMem(h.memTotal)}</span></span>`);
+    parts.push(`<span class="hl-n" title="RAM">${icon('ram')}<span class="sr">RAM</span> <span class="${cls ? `tag ${cls}` : 'small'}">${fmtMem(h.memUsed)} / ${fmtMem(h.memTotal)}</span></span>`);
   }
-  if (h?.cpu != null) parts.push(`<span class="hl-n" title="CPU">${icon('cpu')}${fmtCpu(h.cpu)}</span>`);
+  if (h?.cpu != null) parts.push(`<span class="hl-n" title="CPU">${icon('cpu')}<span class="sr">CPU</span> ${fmtCpu(h.cpu)}</span>`);
   if (h?.temperature) {
     const cls = LEVEL_TAG[h.temperature.level];
     parts.push(`<a href="#/health" class="${cls ? `tag ${cls}` : 'small muted'}" title="CPU temperature">${Math.round(h.temperature.celsius)} °C</a>`);
@@ -949,9 +952,9 @@ function viewStacks() {
       <div><h1>Stacks</h1><p class="sub" id="stacks-sub">Loading…</p></div>
       <div class="head-actions">
         <label class="search">${icon('search')}<input id="q" type="search" placeholder="Search stacks and containers" value="${esc(QUERY)}" autocomplete="off" aria-label="Search"></label>
-        <button class="icon-btn" id="reload" title="Reload the list" aria-label="Reload the list">${icon('refresh')}</button>
         <button id="add">${icon('plus')}<span>Add stack</span></button>
         <button class="primary" id="check-updates">${icon('update')}<span>Check for updates</span></button>
+        <button class="icon-btn" id="reload" title="Reload the list" aria-label="Reload the list">${icon('refresh')}</button>
       </div>
     </div>
     <div class="chips" id="chips" role="toolbar" aria-label="Show"></div>
@@ -1157,7 +1160,7 @@ function tabSummary(name) {
   };
   const rows = s.containers.map((c) => `<div class="tr" data-container="${esc(c.name)}">
       <span class="k-name ct"><i class="dot ${dotClass(c.state)}"></i><b>${esc(c.name)}</b></span>
-      <span class="k-img files">${esc(c.image)}</span>
+      <span class="k-img files">${imageHtml(c.image)}</span>
       <span class="k-stat small muted">${esc(c.state)} ${healthTag(c.status)}${restartTag(c)}</span>
       <span class="k-cpu small">${usageOf(c.name) ? fmtCpu(usageOf(c.name).cpu) : '—'}</span>
       <span class="k-mem">${memTag(usageOf(c.name))}</span>
@@ -1758,7 +1761,7 @@ async function viewContainers() {
         const stackTag = !c.stack ? '' : c.inStack ? ` <a class="tag t-idle bk" href="#/stacks/${enc(c.stack)}/summary" title="${esc(c.stack)}">${esc(c.stack)}</a>` : ` <span class="tag t-idle bk" title="${esc(c.stack)}">${esc(c.stack)}</span>`;
         return `<div class="tr">
           <span class="c-name"><b>${n}</b>${stackTag}${c.protected ? ' <span class="tag t-idle bk">Protected</span>' : ''}<span class="files">${esc(ago(c.created))}</span></span>
-          <span class="files">${esc(c.image)}</span>
+          <span class="files">${imageHtml(c.image)}</span>
           <span class="ct"><i class="dot ${dotClass(c.state)}"></i>${esc(c.state)}${healthTag(c.status)}${restartTag(c)}</span>
           <span class="ports small">${portLinks(c)}</span>
           <span class="r">${run ? btn('stop', 'Stop', !c.protected) : btn('start', 'Start')}${btn('restart', 'Restart', run && !c.protected)}${btn('logs', 'Logs')}${btn('details', 'Details')}${btn('remove', 'Remove', !c.inStack && !c.protected, 'small danger')}</span></div>`;
@@ -2501,7 +2504,7 @@ function renderResources() {
         <span class="small">${usageBar(r.mem, r.limit || (h ? h.memTotal : 0), BAR_CLASS[memClass(r.mem, r.limit)])} ${fmtMem(r.mem)}</span>
         <span class="small">${r.limit ? fmtMem(r.limit) : 'no limit'}</span>
         <span class="small">${r.pids}</span></div>`;
-    }).join('')}</div>` : '<div class="empty">No container is running.</div>';
+    }).join('')}</div>` : `<div class="empty">${RES.error ? 'No numbers from Podman: see the message above.' : 'No container is running.'}</div>`;
   $('res-body').innerHTML = `${RES.error ? errBox(RES.error) : ''}${hostPanel}${table}`;
 }
 
