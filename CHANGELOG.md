@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Layout.* A short window scrolls the side menu (Settings, the theme and sign-out were below the window); on a
+  phone the menu row takes only its own height (it took a quarter of the screen); from 900 px down the Stacks list
+  shows cards, so a tablet sees each stack's actions without scrolling sideways; on a touch screen the icon buttons
+  are 44 px; the tab bar of a stack no longer shows a vertical scroll bar; the file pickers' button looks like the
+  page's buttons.
+
 ## 1.1.3
 
 - *Every view.* The host's RAM, CPU and temperature sit on top of every view, not only on the Stacks list, RAM and

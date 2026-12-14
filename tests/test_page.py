@@ -2,6 +2,7 @@ import re
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 from tests.support import Base, fresh_server
 from stack_ui import server as srv
@@ -130,10 +131,10 @@ class PageTest(Base):
             self.assertIn(want, rule.group(1))
 
     def test_on_a_phone_the_stack_name_has_the_rows_width(self):
-        """Under 760 px the actions go under the name (beside it they left the name a few letters a line), and the
-        compose file's name stays on one line (it broke inside the word: "compose.y / aml")."""
+        """Under 900 px (a tablet and a phone) the actions go under the name (beside it they left the name a few
+        letters a line), and the compose file's name stays on one line (it broke inside the word: "compose.y / aml")."""
         css = (srv.HERE / 'page.html').read_text(encoding='utf-8')
-        phone = css[css.index('@media (max-width: 760px)'):]
+        phone = css[css.index('@media (max-width: 900px)'):]
         areas = re.search(r'\.stacks \.tr \{[^}]*grid-template-areas:([^;]*);', phone).group(1)
         rows = re.findall(r'"([^"]*)"', areas)
         self.assertEqual(rows[:2], ['sel state name name', 'sel state act act'])
@@ -202,3 +203,38 @@ class PageTest(Base):
         for name in ('<h2>Backup</h2>', 'function loadBackup', 'id="bk-download"', 'id="bk-save"', "'/api/backup'",
                      "'/api/backup/download'", "'/api/backup/save'", 'STACK_UI_BACKUP_DIR', 'URL.createObjectURL'):
             self.assertIn(name, page, name)
+
+
+class LayoutTest(Base):
+    """The layout fixes of the UI review: every view and control reachable on a short window, a tablet and a phone."""
+    def setUp(self):
+        super().setUp()
+        self.page = (Path(__file__).resolve().parent.parent / 'stack_ui' / 'page.html').read_text(encoding='utf-8')
+
+    def css(self, selector):
+        """The declarations of the first rule that starts with this selector."""
+        start = self.page.index('\n  ' + selector + ' {') if ('\n  ' + selector + ' {') in self.page else self.page.index('    ' + selector + ' {')
+        return self.page[start:self.page.index('}', start)]
+
+    def test_a_short_window_scrolls_the_side_menu(self):
+        self.assertIn('overflow-y: auto', self.css('.side'))   # else Settings, the theme and sign-out fall below the window
+
+    def test_the_phone_menu_takes_only_its_own_height(self):
+        phone = self.page[self.page.index('@media (max-width: 760px)'):]
+        self.assertIn('grid-template-rows: auto 1fr', phone[:phone.index('\n  }')])
+
+    def test_the_stacks_list_becomes_cards_on_a_tablet(self):
+        tablet = self.page[self.page.index('@media (max-width: 900px)'):]
+        tablet = tablet[:tablet.index('\n  }')]
+        self.assertIn('.stacks .th { display: none; }', tablet)
+        self.assertIn('.stacks .tr { grid-template-columns', tablet)
+
+    def test_icon_buttons_are_big_enough_for_a_finger(self):
+        touch = self.page[self.page.index('@media (pointer: coarse)'):]
+        self.assertIn('min-width: 44px; min-height: 44px', touch[:touch.index('\n  }')])
+
+    def test_the_tab_bar_never_shows_a_vertical_scroll_bar(self):
+        self.assertIn('overflow-y: hidden', self.css('.tabs'))
+
+    def test_the_file_pickers_button_looks_like_the_pages_buttons(self):
+        self.assertIn('::file-selector-button', self.page)
