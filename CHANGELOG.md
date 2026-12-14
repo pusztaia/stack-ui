@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.4
 
 - *Layout.* A short window scrolls the side menu (Settings, the theme and sign-out were below the window); on a
   phone the menu row takes only its own height (it took a quarter of the screen); from 900 px down the Stacks list
