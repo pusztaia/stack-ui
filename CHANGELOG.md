@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Theme.* The saved theme is set before the page is drawn (a saved light theme flashed dark first); with none
+  saved the page follows the system's light or dark mode.
+- *Text size.* Every font size is in rem, on one scale of seven sizes (`--fs-xs` … `--fs-h1`; there were twelve), so
+  the page grows with the browser's text size; the side menu's width too. The side menu's scroll bar is hidden (on
+  a short window it took 10 px of the menu and cut its words); the wheel, a finger and Tab still scroll it.
+
 ## 1.1.4
 
 - *Layout.* A short window scrolls the side menu (Settings, the theme and sign-out were below the window); on a

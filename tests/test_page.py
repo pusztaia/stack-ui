@@ -218,6 +218,9 @@ class LayoutTest(Base):
 
     def test_a_short_window_scrolls_the_side_menu(self):
         self.assertIn('overflow-y: auto', self.css('.side'))   # else Settings, the theme and sign-out fall below the window
+        # a scroll bar took 10 px of the 76 px menu and cut its words ("ontainers"); the wheel, a finger and Tab still scroll it
+        self.assertIn('scrollbar-width: none', self.css('.side'))
+        self.assertIn('4.75rem', self.css('.app'))   # the menu grows with the browser's text size
 
     def test_the_phone_menu_takes_only_its_own_height(self):
         phone = self.page[self.page.index('@media (max-width: 760px)'):]
@@ -248,3 +251,22 @@ class LayoutTest(Base):
     def test_the_resources_view_does_not_say_nothing_runs_when_podman_did_not_answer(self):
         self.assertIn('No numbers from Podman', self.page)
         self.assertIn('.sr {', self.page)   # the visually hidden words of the host line
+
+    def style(self):
+        return self.page[self.page.index('<style>'):self.page.index('</style>')]
+
+    def test_the_theme_is_set_before_the_page_is_drawn(self):
+        # set at the end of the script, a saved light theme flashed dark first
+        boot = self.page.index('<script id="theme-boot">')
+        self.assertLess(boot, self.page.index('<style>'))
+        script = self.page[boot:self.page.index('</script>', boot)]
+        self.assertIn("localStorage.getItem('stack-ui-theme')", script)
+        # nothing saved yet: the system's choice
+        self.assertIn("matchMedia('(prefers-color-scheme: light)')", script)
+
+    def test_font_sizes_follow_the_browsers_text_size(self):
+        style = self.style()
+        self.assertEqual(re.findall(r'font(?:-size)?:[^;]*\b\d+(?:\.\d+)?px', style), [])
+        sizes = set(re.findall(r'--fs-[a-z0-9]+:\s*([^;]+);', style))
+        self.assertTrue(sizes and all(s.endswith('rem') for s in sizes), sizes)
+        self.assertLessEqual(len(sizes), 7)   # a scale, not every size its own
