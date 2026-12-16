@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.5
 
 - *Theme.* The saved theme is set before the page is drawn (a saved light theme flashed dark first); with none
   saved the page follows the system's light or dark mode.
