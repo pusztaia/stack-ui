@@ -236,6 +236,25 @@ check('linkHtml: the port stands out and an https link says so', () => {
   if (plain.includes('https')) throw new Error(plain);
 });
 
+check('filterLinks: by name, stack, port or address, case ignored; empty groups dropped', () => {
+  const groups = JSON.stringify([
+    { title: 'Added', added: true, links: [{ name: 'Router', url: 'http://192.0.2.1/' }] },
+    { title: 'homestock', links: [{ key: 'stock:8768', name: 'stock', port: 8768, url: 'http://h:8768/' }] },
+    { title: 'omniroute', links: [{ key: 'omni:20228', name: 'omni', port: 20228, url: 'http://h:20228/' }] }]);
+  const titles = (q) => page(`filterLinks(${groups}, ${JSON.stringify(q)})`).map((g) => `${g.title}:${g.links.length}`).join(',');
+  eq(titles(''), 'Added:1,homestock:1,omniroute:1');
+  eq(titles('ROUT'), 'Added:1,omniroute:1');      // the name Router, the stack omniroute
+  eq(titles('8768'), 'homestock:1');
+  eq(titles('192.0.2'), 'Added:1');
+  eq(titles('nothing'), '');
+});
+
+check('parseHash: an empty address opens the chosen start page', () => {
+  eq(page(`START = 'links'; location.hash = ''; parseHash().view`), 'links');
+  eq(page(`START = 'stacks'; location.hash = ''; parseHash().view`), 'stacks');
+  eq(page(`START = 'links'; location.hash = '#/stacks'; parseHash().view`), 'stacks');
+});
+
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {
   const plan = (partial) => JSON.stringify({ action: 'update', partial, services: [
     { name: 'app', image: 'docker.io/x/app:1', containers: ['web-app'] }, { name: 'db', image: 'docker.io/x/db:2', containers: ['web-db'] }] });

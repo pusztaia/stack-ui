@@ -293,6 +293,7 @@
   .lk > a:hover { background: var(--hover); }
   .lk > button.small { margin-right: 8px; }
   .lk-port { font-family: var(--mono); font-size: var(--fs-body); font-weight: 600; color: var(--accent); }
+  #ln-search { width: 14rem; }
   #ln-edit[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .ports { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
   pre.json { max-height: 60vh; overflow: auto; font-size: var(--fs-sm); }
@@ -313,6 +314,7 @@
     button.icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
   }
   @media (max-width: 760px) {
+    #ln-search { width: 100%; }
     #hostbar { justify-content: flex-start; gap: 4px 14px; }
     #hostbar .hl-chips { display: none; }
     .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }   /* else the menu row takes a share of the height */
@@ -443,6 +445,8 @@ try {
   const saved = localStorage.getItem('stack-ui-refresh');
   if (saved !== null && REFRESH_CHOICES.includes(Number(saved))) REFRESH = Number(saved);
 } catch { /* storage unavailable */ }
+let START = 'stacks';                            // the view an address without a view opens (Settings, kept in this browser)
+try { if (localStorage.getItem('stack-ui-start') === 'links') START = 'links'; } catch { /* storage unavailable */ }
 const SELECTED = new Set();
 let ROUTE = { view: 'stacks' };
 let FILES = null;                                // the files open on the Files tab
@@ -562,6 +566,7 @@ const TABS = { summary: 'Summary', files: 'Files', history: 'History', diff: 'Co
 
 function parseHash() {
   const p = location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+  if (!p[0]) return { view: START };
   if (p[0] === 'images') return { view: 'images' };
   if (p[0] === 'settings') return { view: 'settings' };
   if (p[0] === 'containers') return { view: 'containers' };
@@ -1769,6 +1774,15 @@ function linkGroups(containers, saved, host = location.hostname) {
   return { groups, hidden: hiddenLinks };
 }
 let LINKS_SAVED = { hidden: [], added: [] };
+let LINKS_SHOWN = { groups: [], hidden: [] };    // the last list read, for the search to filter without reading again
+let LINKS_QUERY = '';
+function filterLinks(groups, q) {
+  const words = q.trim().toLowerCase();
+  if (!words) return groups;
+  return groups.map((g) => ({ ...g, links: g.title.toLowerCase().includes(words) && !g.added ? g.links
+    : g.links.filter((l) => [l.name, l.url, l.port == null ? '' : String(l.port)].some((x) => x.toLowerCase().includes(words))) }))
+    .filter((g) => g.links.length);
+}
 async function saveLinks(next, okMsg) {
   try {
     LINKS_SAVED = await api('/api/links', { method: 'POST', body: JSON.stringify(next) });
@@ -1809,12 +1823,19 @@ async function viewLinks() {
       <div class="page-head">
         <div><h1>Links</h1><p class="sub">The web pages of this host: every published TCP port of a running container, by stack. <i>Edit</i> hides what is no web page; <i>Add link</i> adds what the ports do not show.</p></div>
         <div class="head-actions">
+          <label class="search" id="ln-search">${icon('search')}<input id="ln-q" type="search" placeholder="Search links" aria-label="Search the links (Enter opens the first)" autocomplete="off" spellcheck="false" value="${esc(LINKS_QUERY)}"></label>
           <button id="ln-edit" aria-pressed="${LINKS_EDIT}">${icon('edit')}<span>Edit</span></button>
           <button class="primary" id="ln-add">${icon('plus')}<span>Add link</span></button>
         </div>
       </div>
       <div id="ln-body"><p class="muted pad">Loading…</p></div>`;
     $('ln-add').addEventListener('click', () => linkDialog());
+    $('ln-q').addEventListener('input', (e) => { LINKS_QUERY = e.target.value; renderLinks(); });
+    $('ln-q').addEventListener('keydown', (e) => {
+      const first = filterLinks(LINKS_SHOWN.groups, LINKS_QUERY)[0]?.links[0];
+      if (e.key === 'Enter' && first) window.open(first.url, '_blank', 'noopener');
+      if (e.key === 'Escape') { e.target.value = LINKS_QUERY = ''; renderLinks(); }
+    });
     $('ln-edit').addEventListener('click', () => { LINKS_EDIT = !LINKS_EDIT; $('ln-edit').setAttribute('aria-pressed', String(LINKS_EDIT)); viewLinks(); });
   }
   let containers;
@@ -1825,9 +1846,17 @@ async function viewLinks() {
     return;
   }
   if (ROUTE.view !== 'links') return;
-  const { groups, hidden } = linkGroups(containers, LINKS_SAVED);
+  LINKS_SHOWN = linkGroups(containers, LINKS_SAVED);
+  renderLinks();
+}
+function renderLinks() {
+  const { hidden } = LINKS_SHOWN;
+  const groups = filterLinks(LINKS_SHOWN.groups, LINKS_QUERY);
+  const none = LINKS_QUERY.trim() && LINKS_SHOWN.groups.length
+    ? '<div class="empty">No link matches the search. <kbd>Esc</kbd> clears it.</div>'
+    : '<div class="empty">No running container publishes a TCP port. <i>Add link</i> adds one by hand.</div>';
   $('ln-body').innerHTML = (groups.map((g) => `<section class="panel"><h2>${esc(g.title)}</h2><div class="lks">${g.links.map((l) => linkHtml(l, g)).join('')}</div></section>`).join('')
-      || '<div class="empty">No running container publishes a TCP port. <i>Add link</i> adds one by hand.</div>')
+      || none)
     + (LINKS_EDIT && hidden.length ? `<section class="panel"><h2>Hidden</h2><div class="lks">${hidden.map((l) => `<div class="lk"><span class="muted"><b>${esc(l.name)}</b><span class="files">:${l.port}</span></span><button class="small" data-ln-show="${esc(l.key)}">Show</button></div>`).join('')}</div></section>` : '');
   const body = $('ln-body');
   body.querySelectorAll('[data-ln-hide]').forEach((b) => b.addEventListener('click', () =>
@@ -2651,11 +2680,22 @@ async function viewSettings() {
       <div id="bk"><p class="muted">Loading…</p></div>
     </section>
     <section class="panel settings-panel">
+      <h2>Start page</h2>
+      <p class="muted small">What the page opens with (its address without a view). Kept in this browser.</p>
+      <label class="field"><span>Open with</span><select id="start-page" style="width:auto">${[['stacks', 'Stacks'], ['links', 'Links']].map(([v, label]) =>
+        `<option value="${v}" ${v === START ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    </section>
+    <section class="panel settings-panel">
       <h2>Resource numbers</h2>
       <p class="muted small">How often the CPU and memory numbers are read while a page that shows them is open (never while this tab is hidden). Kept in this browser.</p>
       <label class="field"><span>Refresh</span><select id="res-refresh" style="width:auto">${REFRESH_CHOICES.map((v) =>
         `<option value="${v}" ${v === REFRESH ? 'selected' : ''}>${v ? `every ${v} s` : 'Off (only the reload buttons)'}</option>`).join('')}</select></label>
     </section>`;
+  $('start-page').addEventListener('change', (e) => {
+    START = e.target.value === 'links' ? 'links' : 'stacks';
+    try { localStorage.setItem('stack-ui-start', START); } catch { /* storage unavailable */ }
+    toast(`Start page: ${START === 'links' ? 'Links' : 'Stacks'}`);
+  });
   $('res-refresh').addEventListener('change', (e) => {
     REFRESH = Number(e.target.value);
     try { localStorage.setItem('stack-ui-refresh', String(REFRESH)); } catch { /* storage unavailable */ }

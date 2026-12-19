@@ -47,7 +47,8 @@ write it.
 - **Links**: the web pages of the host in one place (instead of a dashboard such as Heimdall): every published TCP
   port of a running container as a link, by stack. *Edit* hides what is no web page (an API or a torrent port);
   *Add link* adds what the ports do not show (a service with `network_mode: host`, the router), with a name and an
-  http(s) address. What is hidden and added is kept in the data folder (`links.json`).
+  http(s) address. What is hidden and added is kept in the data folder (`links.json`). A search field filters
+  them (Enter opens the first); Settings can make Links the page's start page.
 - **Containers**: every container, its stack, state and published ports (as links); start, stop, restart, logs,
   details (the inspect, secret-looking values masked), remove (only outside a stack).
 - **Images**: sizes and users; pull, tag, remove (only unused: tick several to remove them at once, *Select untagged*
