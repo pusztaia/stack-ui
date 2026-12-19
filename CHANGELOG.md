@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.14
 
 - From the UI review: at about 1024 px the last buttons of a table row (*Details*, *Remove* in Containers, a
   container's *Restart* on a stack's page) were only reachable by scrolling sideways: they now wrap. The stack's own
