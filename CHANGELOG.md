@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- *Links*: a search field (name, stack, port or address; Enter opens the first link, Esc clears it).
+- Settings, *Start page*: the page opens with Stacks or with Links (kept in this browser; an address that names a
+  view still opens that view).
+
 ## 1.1.7
 
 - *Links*: a port that is 443 or 8443 inside the container opens as `https://` and is marked *https*; the port
