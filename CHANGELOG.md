@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- *Links*: the stacks' panels stand side by side in as many columns as fit (one on a phone), their links one under
+  the other, instead of a full-width panel for each stack; the first letter shows while a site's icon loads (an
+  address that does not answer left an empty box).
+
 ## 1.1.8
 
 - *Links*: each link shows the service's own icon (its `/favicon.ico`, loaded by the browser; the server fetches
