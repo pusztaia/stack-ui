@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- From the UI review: at about 1024 px the last buttons of a table row (*Details*, *Remove* in Containers, a
+  container's *Restart* on a stack's page) were only reachable by scrolling sideways: they now wrap. The stack's own
+  restart button says *Restart all* (next to each container's *Restart*). On a phone: a container's numbers are
+  labelled (*CPU*, *Memory*), the stack's tabs fit (*Compare*, its full name as the tooltip), a stack card's
+  checkbox and icon stand next to its name.
+
 ## 1.1.13
 
 - A stop (`podman stop`, systemd: SIGTERM) right after the start no longer kills the page: the handler that ends
