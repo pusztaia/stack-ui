@@ -6,14 +6,14 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- `main` = `origin/main` at `2890b5a`. Latest release: **1.1.10** (tag `v1.1.10`, image on ghcr.io, GitHub
+- `main` = `origin/main` at `af0fd74`. Latest release: **1.1.12** (tag `v1.1.12`, image on ghcr.io, GitHub
   release marked Latest). Nothing unreleased; `CHANGELOG.md` has no `## Unreleased`.
-- The next release would be **1.1.11** (`python tools/bump.py 1.1.11`, whole suite on Windows and Linux, then
+- The next release would be **1.1.13** (`python tools/bump.py 1.1.13`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word). After 1.1.20 comes 1.2.0.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 711 tests OK on Windows (29 skipped) and on Linux; ruff clean.
+- Last runs: 712 tests OK on Windows (29 skipped) and on Linux; ruff clean.
 
-## Released 1.1.4 – 1.1.10 (for context)
+## Released 1.1.4 – 1.1.12 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
@@ -32,14 +32,27 @@ never committed); this file only says where the work stands.
     where none loads;
   - state: `stack_ui/links.py` → `STACK_UI_DATA/links.json` (`hidden`, `added`, `icons`), `GET`/`POST /api/links`,
     page only; every address http(s) only. Tests: `tests/test_links.py`, `page_logic.js`, `page_escape` (`links`).
+- 1.1.11: Links icons also from `/icons/favicon-32.png` and `/static/icons/favicon-32.png` (BenchMate, CalorieLog:
+  the owner saw both work on the Pi).
+- 1.1.12: a whole stack can be restarted (`podman-compose restart`, the same containers, nothing pulled): *Restart*
+  on the stack's page (only while it runs), *Restart stack…* in its menu (not for protected stacks). Server:
+  `POST /api/stacks/<name>/restart` without `container` → `stackops.stack_action(name, 'restart')`, with one → that
+  container only, as before; operation kind `stack-restart` (Activity: *Restart*). Tests: `test_activity.SourceTest`,
+  `test_operations`, `page_logic.js` (moreItems).
 
 ## Open, nothing started
 
-- The owner's screenshot (1.1.9) showed letters instead of icons for their own apps (benchmate, calorielog,
-  homestock, portfolio), Jellyfin, qBittorrent, Nginx Proxy Manager and the routers. 1.1.10 tries more places and
-  allows an icon set by hand; not yet seen on the Pi. Their own apps get an icon only by serving `/favicon.ico`
-  themselves (work in those repositories). The Asus router is https with its own certificate: the browser refuses
-  its images.
+- **Jellyfin and qBittorrent icons still missing on the Pi** (after 1.1.11). Waiting for the owner's output of
+  read-only `curl` checks on the Pi (Jellyfin port 8096: the `<link … icon>` of `/web/` and the status of
+  `/web/favicon.ico`; qBittorrent port 8080: its `<link … icon>`, and `/images/qbittorrent32.png` with and without a
+  foreign `Referer`). Suspicions, unconfirmed: qBittorrent's CSRF check answers 401 to an image request whose
+  Referer is another page (fix: `referrerpolicy="no-referrer"` on the `.lk-ico img`) and its icon lives under
+  `/images/`; newer Jellyfin keeps its icon elsewhere than `/web/favicon.ico`. Fix with a failing test first.
+- **The owner has not chosen the icon rule** for their own apps: 1) every own app also serves its icon at
+  `/favicon.ico` (written into `stacks/NEW-STACK.md` and `stacks/CLAUDE.md`, local only; no Stack UI change), or
+  2) a compose label `stack-ui.icon: <path>` read by Stack UI (new code; the value is untrusted stack data: validate).
+  Homestock and portfolio may still show letters. The Asus router is https with its own certificate: the browser
+  refuses its images.
 - Ideas raised, not asked for: a "N hidden" hint outside *Edit*; the stack heading as a link to the stack; a tag on
   a restarting or unhealthy container's link; moving added links up and down.
 - Not checked on a real device: touch sizes, the tablet layout, the screen-reader words.
