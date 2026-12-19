@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.9
 
 - *Links*: the stacks' panels stand side by side in as many columns as fit (one on a phone), their links one under
   the other, instead of a full-width panel for each stack; the first letter shows while a site's icon loads (an
