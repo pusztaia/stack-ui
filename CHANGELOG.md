@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.15
 
 - A podman-compose command that had to be killed (it ignored the stop at its time limit or on *Cancel*) is reaped
   at once instead of staying a zombie process until the next command (a test failed on CI now and then because of it).
