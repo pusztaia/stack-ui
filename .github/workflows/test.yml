@@ -1,6 +1,8 @@
 name: test
 on:
-  push: {}
+  # branches only: a tag's push runs release.yml, which runs these tests itself (workflow_call)
+  push:
+    branches: ["**"]
   pull_request: {}
   workflow_call: {}
 jobs:

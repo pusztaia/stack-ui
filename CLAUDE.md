@@ -102,6 +102,7 @@ python -m ruff check .                         # the linter CI runs first (ruff.
 3. Commit, push `main`, then tag `vX.Y.Z` and push the tag (each on the owner's word).
 4. The tag runs `.github/workflows/release.yml`: tests, the image for amd64 and arm64 on `ghcr.io/pusztaia/stack-ui`
    (tags `X.Y.Z`, `X.Y`, `X`, `latest`), then the GitHub release with the version's CHANGELOG section, marked latest.
-   `test.yml` runs the tests on Python 3.14 and builds and starts the image on every push and pull request.
+   `test.yml` runs the tests on Python 3.14 and builds and starts the image on every push to a branch and every pull
+   request (a tag gets them through `release.yml`).
 
 `main` has a ruleset: no force push, no deletion. Only `main` exists; branches of merged or closed work are deleted.
