@@ -6,14 +6,17 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.13** (tag `v1.1.13`, image on ghcr.io, GitHub release marked Latest). Nothing
+- Latest release: **1.1.15** (tag `v1.1.15`, image on ghcr.io, GitHub release marked Latest). Nothing
   unreleased; `CHANGELOG.md` has no `## Unreleased`. Only `main` exists on GitHub; no open PR or issue.
-- The next release would be **1.1.14** (`python tools/bump.py 1.1.14`, whole suite on Windows and Linux, then
+- The next release would be **1.1.16** (`python tools/bump.py 1.1.16`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word). After 1.1.20 comes 1.2.0.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 712 tests OK on Windows (29 skipped) and on Linux; ruff clean.
+- Last runs: 718 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
+- CI since `b8fef50`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
+  `release.yml` (it calls `test.yml`). A release now shows two runs (main's test, the release), not three: not yet
+  seen, the next tag shows it.
 
-## Released 1.1.4 – 1.1.13 (for context)
+## Released 1.1.4 – 1.1.15 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
@@ -42,6 +45,14 @@ never committed); this file only says where the work stands.
 - 1.1.13: the SIGTERM handler is set before the start-up line is printed (`server.main`): `test_shutdown` sends
   SIGTERM as soon as it reads that line and failed once on CI (exit -15, the v1.1.12 tag's test run); not
   reproduced locally (0 of 40 in WSL, before and after). Dependabot: ruff 0.17.7, `actions/setup-node` 7.2.0.
+- 1.1.14: fixes from a rendered UI review: at ~1024 px the last table column gives way (`.ctab` actions
+  `minmax(170px, 350px)`, `.conts` `minmax(90px, 170px)`: the buttons wrap instead of scrolling sideways); the
+  stack's own button says *Restart all* (*Restart stack* pushed the More button to its own line on a phone); on a
+  phone the container card labels *CPU* / *Memory*, the tab is *Compare* (title: Compare with deployed), a stack
+  card's checkbox and icon stand next to the name. Tests: `test_page.LayoutTest`.
+- 1.1.15: `stacks.kill_tree` waits (up to 1 s) for the leader after SIGKILL: before, a killed podman-compose stayed a
+  zombie until the next Popen, and `test_run_compose`'s grace test failed on CI now and then. Deterministic test:
+  `test_a_command_killed_after_the_grace_is_reaped_at_once` (POSIX only).
 
 ## Open, nothing started
 
