@@ -61,8 +61,8 @@ from .usage import *  # noqa: F401,F403 - the names the handler and the tests us
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / 'page.html'
-ICON = HERE / 'icon.svg'
-TOUCH_ICON = HERE / 'apple-touch-icon.png'   # Safari (Add to Dock / Home Screen) takes no SVG: icon.svg on a square, 180 px
+ICON = HERE / 'icons' / 'icon.svg'
+TOUCH_ICON = HERE / 'icons' / 'apple-touch-icon.png'   # Safari (Add to Dock / Home Screen) takes no SVG: icon.svg on a square, 180 px
 MAX_BODY = 1024 * 1024
 MAX_CONNECTIONS = 64     # open connections at once (each is a thread)
 REQUEST_TIMEOUT = 30
