@@ -292,6 +292,7 @@
   .lk > a, .lk > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; text-decoration: none; color: var(--text); overflow-wrap: anywhere; }
   .lk > a:hover { background: var(--hover); }
   .lk > button.small { margin-right: 8px; }
+  .lk-port { font-family: var(--mono); font-size: var(--fs-body); font-weight: 600; color: var(--accent); }
   #ln-edit[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .ports { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
   pre.json { max-height: 60vh; overflow: auto; font-size: var(--fs-sm); }
@@ -1746,7 +1747,8 @@ function showAdd() {
 let LINKS_EDIT = false;
 function portUrl(p, host = location.hostname) {
   const h = p.host && p.host !== '0.0.0.0' && p.host !== '::' ? p.host : host;
-  return `http://${h.includes(':') ? `[${h}]` : h}:${p.port}/`;
+  const scheme = [443, 8443].includes(Number(p.container)) ? 'https' : 'http';   // the usual TLS ports inside an image
+  return `${scheme}://${h.includes(':') ? `[${h}]` : h}:${p.port}/`;
 }
 function linkGroups(containers, saved, host = location.hostname) {
   const hidden = new Set(saved.hidden);
@@ -1794,11 +1796,12 @@ function linkDialog(index) {
   });
 }
 function linkHtml(l, group) {
-  const sub = group.added ? esc(l.url.replace(/^https?:\/\//i, '').replace(/\/$/, '')) : `:${l.port}`;
+  const sub = group.added ? `<span class="files">${esc(l.url.replace(/^https?:\/\//i, '').replace(/\/$/, ''))}</span>`
+    : `<span class="lk-port">:${l.port}</span>${/^https:/i.test(l.url) ? ' <span class="tag t-idle">https</span>' : ''}`;
   const tools = !LINKS_EDIT ? '' : group.added
     ? `<button class="icon-btn" data-ln-edit="${l.index}" title="Edit" aria-label="Edit ${esc(l.name)}">${icon('edit')}</button><button class="icon-btn" data-ln-rm="${l.index}" title="Remove" aria-label="Remove ${esc(l.name)}">${icon('trash')}</button>`
     : `<button class="icon-btn" data-ln-hide="${esc(l.key)}" title="Hide" aria-label="Hide ${esc(l.name)} ${l.port}">${icon('hide')}</button>`;
-  return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.name)}</b><span class="files">${sub}</span></a>${tools}</div>`;
+  return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.name)}</b><span>${sub}</span></a>${tools}</div>`;
 }
 async function viewLinks() {
   if (!$('ln-body')) {
@@ -1834,7 +1837,11 @@ async function viewLinks() {
   body.querySelectorAll('[data-ln-edit]').forEach((b) => b.addEventListener('click', () => linkDialog(Number(b.dataset.lnEdit))));
   body.querySelectorAll('[data-ln-rm]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.lnRm);
-    saveLinks({ ...LINKS_SAVED, added: LINKS_SAVED.added.filter((_, j) => j !== i) }, `Removed ${LINKS_SAVED.added[i].name}`);
+    const name = LINKS_SAVED.added[i].name;
+    openDialog(`Remove ${name}`, `<div id="dlg-err"></div><p>Removes the link <b>${esc(name)}</b>. <i>Add link</i> adds it again.</p>`,
+      '<button data-close>Cancel</button><button class="danger" id="ln-rm-go">Remove</button>');
+    $('ln-rm-go').addEventListener('click', () =>
+      saveLinks({ ...LINKS_SAVED, added: LINKS_SAVED.added.filter((_, j) => j !== i) }, `Removed ${name}`));
   }));
 }
 

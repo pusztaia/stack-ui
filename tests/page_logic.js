@@ -222,6 +222,20 @@ check('linkGroups: the running containers\' TCP ports by stack, the added ones f
   eq(page(`linkGroups([], { hidden: [], added: [] }, 'h').groups.length`), 0);
 });
 
+check('portUrl: a port that is 443 or 8443 inside the container is https, the rest http', () => {
+  eq(page(`portUrl({ host: '', port: 8443, container: 443 }, 'pi.local')`), 'https://pi.local:8443/');
+  eq(page(`portUrl({ host: '192.0.2.10', port: 9443, container: 8443 }, 'h')`), 'https://192.0.2.10:9443/');
+  eq(page(`portUrl({ host: '0.0.0.0', port: 8443, container: 80 }, 'h')`), 'http://h:8443/');
+});
+
+check('linkHtml: the port stands out and an https link says so', () => {
+  const html = page(`linkHtml({ key: 'heimdall:8443', name: 'heimdall', port: 8443, url: 'https://h:8443/' }, { title: 'heimdall' })`);
+  if (!html.includes('<span class="lk-port">:8443</span>')) throw new Error(html);
+  if (!html.includes('https')) throw new Error(html);
+  const plain = page(`linkHtml({ key: 'a:80', name: 'a', port: 80, url: 'http://h:80/' }, { title: 'a' })`);
+  if (plain.includes('https')) throw new Error(plain);
+});
+
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {
   const plan = (partial) => JSON.stringify({ action: 'update', partial, services: [
     { name: 'app', image: 'docker.io/x/app:1', containers: ['web-app'] }, { name: 'db', image: 'docker.io/x/db:2', containers: ['web-db'] }] });

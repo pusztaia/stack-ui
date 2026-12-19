@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- *Links*: a port that is 443 or 8443 inside the container opens as `https://` and is marked *https*; the port
+  stands out on each link (one container's ports were hard to tell apart); removing a link added by hand asks first.
+
 ## 1.1.6
 
 - *Links.* A new view with the host's web pages, instead of a dashboard such as Heimdall: every published TCP port
