@@ -255,6 +255,13 @@ check('parseHash: an empty address opens the chosen start page', () => {
   eq(page(`START = 'links'; location.hash = '#/stacks'; parseHash().view`), 'stacks');
 });
 
+check('linkHtml: the site icon from the service itself, over the first letter of the name', () => {
+  const html = page(`linkHtml({ key: 'stock:8768', name: 'homestock', port: 8768, url: 'http://192.0.2.10:8768/' }, { title: 'homestock' })`);
+  if (!html.includes('<span class="lk-ico" aria-hidden="true">H<img src="http://192.0.2.10:8768/favicon.ico" alt="" loading="lazy"></span>')) throw new Error(html);
+  const added = page(`linkHtml({ name: 'router', url: 'https://192.0.2.1/admin/x', index: 0 }, { title: 'Added', added: true })`);
+  if (!added.includes('src="https://192.0.2.1/favicon.ico"')) throw new Error(added);
+});
+
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {
   const plan = (partial) => JSON.stringify({ action: 'update', partial, services: [
     { name: 'app', image: 'docker.io/x/app:1', containers: ['web-app'] }, { name: 'db', image: 'docker.io/x/db:2', containers: ['web-db'] }] });

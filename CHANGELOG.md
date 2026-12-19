@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- *Links*: each link shows the service's own icon (its `/favicon.ico`, loaded by the browser; the server fetches
+  nothing), or the first letter of its name where there is none.
 - *Links*: a search field (name, stack, port or address; Enter opens the first link, Esc clears it).
 - Settings, *Start page*: the page opens with Stacks or with Links (kept in this browser; an address that names a
   view still opens that view).
