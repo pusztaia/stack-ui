@@ -134,7 +134,7 @@
   .tr[data-row]:hover { background: var(--hover); }
   .tr.selected { background: var(--accent-soft); }
   .images .tr { grid-template-columns: 22px minmax(220px, 2fr) 84px 110px minmax(150px, 1.4fr) 130px 44px; }
-  .conts .tr { grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.6fr) minmax(100px, .9fr) 64px 130px 130px 170px; }
+  .conts .tr { grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.6fr) minmax(100px, .9fr) 64px 130px 130px minmax(90px, 170px); }
   .c-name { display: flex; flex-direction: column; min-width: 0; }
   .name { color: var(--text); font: 600 var(--fs-base) var(--mono); text-decoration: none; overflow-wrap: anywhere; }
   a.name:hover { color: var(--accent); }
@@ -284,7 +284,7 @@
   .res .tr { grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 1fr) minmax(160px, 1.4fr) 170px; }
   .bk { margin-left: 6px; vertical-align: 1px; }
   /* fixed tracks: every row is a grid of its own, so a column sized by its content would not line up */
-  .ctab .tr { grid-template-columns: minmax(150px, 1.2fr) minmax(170px, 1.4fr) 160px minmax(110px, 1fr) 350px; }
+  .ctab .tr { grid-template-columns: minmax(150px, 1.2fr) minmax(170px, 1.4fr) 160px minmax(110px, 1fr) minmax(170px, 350px); }   /* narrower: the buttons wrap */
   .ctab .ct { flex-wrap: wrap; row-gap: 2px; }          /* a health tag that does not fit goes under the state */
   .ctab .r { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }   /* a larger font wraps, never cuts */
   #ln-body { columns: 17rem; column-gap: 14px; }
@@ -317,6 +317,7 @@
     .stacks .c-sel { grid-area: sel; } .stacks .c-state { grid-area: state; } .stacks .c-name { grid-area: name; } .stacks .c-cont { grid-area: cont; }
     .stacks .c-drift { grid-area: drift; } .stacks .c-img { grid-area: img; justify-self: start; } .stacks .c-act { grid-area: act; } .stacks .c-mem { grid-area: mem; }
     .c-drift > .muted, .c-img > .muted, .c-mem > .muted { display: none; }
+    .stacks .c-sel, .stacks .c-state { align-self: start; }
   }
   /* a finger: icon buttons of 44 px */
   @media (pointer: coarse) {
@@ -346,6 +347,7 @@
     .conts .tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kname kact" "kimg kimg" "kstat kupd" "kcpu kmem"; gap: 4px 10px; }
     .k-name { grid-area: kname; } .k-img { grid-area: kimg; } .k-stat { grid-area: kstat; } .k-upd { grid-area: kupd; } .k-act { grid-area: kact; }
     .k-cpu { grid-area: kcpu; } .k-mem { grid-area: kmem; justify-self: end; }
+    .k-cpu::before { content: 'CPU '; color: var(--muted); } .k-mem::before { content: 'Memory '; color: var(--muted); font-size: var(--fs-sm); }
     .hist { grid-template-columns: 1fr; }
     .res .tr { grid-template-columns: minmax(0, 1fr) auto; }
     .usage .tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -572,7 +574,7 @@ function moreItems(name) {
 }
 
 // ---------- routing ----------
-const TABS = { summary: 'Summary', files: 'Files', history: 'History', diff: 'Compare with deployed' };
+const TABS = { summary: 'Summary', files: 'Files', history: 'History', diff: 'Compare' };
 
 function parseHash() {
   const p = location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
@@ -1152,7 +1154,7 @@ function viewDetail() {
     <a class="back" href="#/stacks">${icon('back')}Stacks</a>
     <div class="page-head" id="detail-head"></div>
     <nav class="tabs" aria-label="Stack">${Object.entries(TABS).map(([t, label]) =>
-      `<a href="#/stacks/${enc(name)}/${t}" class="${t === tab ? 'on' : ''}" ${t === tab ? 'aria-current="page"' : ''} data-tab="${t}">${label}</a>`).join('')}</nav>
+      `<a href="#/stacks/${enc(name)}/${t}" class="${t === tab ? 'on' : ''}" ${t === tab ? 'aria-current="page"' : ''} data-tab="${t}"${t === 'diff' ? ' title="Compare with deployed"' : ''}>${label}</a>`).join('')}</nav>
     <div id="tab"></div>`;
   renderDetailHead();
   ({ summary: tabSummary, files: tabFiles, history: tabHistory, diff: tabDiff })[tab](name);
@@ -1169,7 +1171,7 @@ function renderDetailHead() {
       <div><h1>${n}</h1><p class="sub">${STATE_LABEL[state]}</p></div></div>
     <div class="head-actions">
       ${s.protected ? '<span class="tag t-idle">Protected: not stopped, updated or deleted from here</span>' : `${st ? `<button data-act="${st.status === 1 ? 'stop' : 'start'}" data-name="${n}">${icon(st.status === 1 ? 'stop' : 'play', 'fill')}<span>${st.status === 1 ? 'Stop' : 'Start'}</span></button>` : ''}
-      ${st?.status === 1 ? `<button data-act="restart-stack" data-name="${n}">${icon('refresh')}<span>Restart</span></button>` : ''}
+      ${st?.status === 1 ? `<button data-act="restart-stack" data-name="${n}" title="Restart every container of the stack">${icon('refresh')}<span>Restart all</span></button>` : ''}
       ${s.rollback ? `<button data-act="rollback" data-name="${n}">${icon('refresh')}<span>Roll back…</span></button>` : ''}
       <button class="primary" data-act="deploy" data-name="${n}">${icon('update')}<span>${st ? 'Update' : 'Create'}</span></button>`}
       <button class="icon-btn" data-act="more" data-name="${n}" title="More" aria-label="More actions" aria-haspopup="menu">${icon('more', 'fill')}</button>
@@ -1340,7 +1342,7 @@ async function saveFlow(name, andUpdate) {
 
 function driftNote(name, andUpdate) {
   return andUpdate && DRIFT[name]?.state === 'differs'
-    ? '<div class="warn-note">The stack\'s folder already differs from what was deployed last (<i>Compare with deployed</i> tab): the update deploys those changes too.</div>' : '';
+    ? '<div class="warn-note">The stack\'s folder already differs from what was deployed last (<i>Compare</i> tab): the update deploys those changes too.</div>' : '';
 }
 
 // the compose and env file chosen here replace the editors' text (whatever their names); the save dialog then shows

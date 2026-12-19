@@ -251,6 +251,29 @@ class LayoutTest(Base):
         touch = self.page[self.page.index('@media (pointer: coarse)'):]
         self.assertIn('min-width: 44px; min-height: 44px', touch[:touch.index('\n  }')])
 
+    def test_the_last_column_of_a_wide_table_gives_way_on_a_narrow_window(self):
+        # at 1024 px the fixed action columns (350 px, 170 px) pushed Details, Remove and Restart out of sight
+        self.assertIn('minmax(170px, 350px)', self.css('.ctab .tr'))
+        self.assertIn('minmax(90px, 170px)', self.css('.conts .tr'))
+
+    def test_the_stacks_restart_says_it_is_the_whole_stack(self):
+        # next to each container's own Restart on the same page; "all", not "stack": on a phone the longer word
+        # pushed the More button to a line of its own
+        self.assertIn('<span>Restart all</span>', self.page)
+
+    def test_a_containers_numbers_on_a_phone_say_what_they_are(self):
+        phone = self.page[self.page.index('@media (max-width: 760px)'):]
+        phone = phone[:phone.index('\n  }')]
+        self.assertIn(".k-cpu::before { content: 'CPU '", phone)
+        self.assertIn(".k-mem::before { content: 'Memory '", phone)
+
+    def test_the_stack_tabs_fit_a_phone(self):
+        self.assertIn("diff: 'Compare' }", self.page)
+
+    def test_a_stack_cards_checkbox_and_icon_stand_next_to_its_name(self):
+        tablet = self.page[self.page.index('@media (max-width: 900px)'):]
+        self.assertIn('.stacks .c-sel, .stacks .c-state { align-self: start; }', tablet[:tablet.index('\n  }')])
+
     def test_the_tab_bar_never_shows_a_vertical_scroll_bar(self):
         self.assertIn('overflow-y: hidden', self.css('.tabs'))
 

@@ -14,8 +14,8 @@ write it.
   updated with every save, restore or file delete on the page, so its folder stays what runs); create, update
   (pull, then only the containers that got a new image or a changed config are recreated: the others keep
   running; a stack of several images can update some of its services: the dialog ticks those *Check for updates*
-  found a newer image for, while the files are the ones last deployed), start, stop, restart (every container of
-  the stack, nothing pulled or recreated), delete (the containers, and, if
+  found a newer image for, while the files are the ones last deployed), start, stop, restart (*Restart all*: every
+  container of the stack, nothing pulled or recreated), delete (the containers, and, if
   you tick it, the stack's folder too: the dialog lists
   what the folder holds first; a stack without containers can be deleted that way as well); an update keeps the
   previous state as a rollback point, and *Roll back…* returns the files, the image names and the containers to
