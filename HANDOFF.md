@@ -6,14 +6,14 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- `main` = `origin/main` at `af0fd74`. Latest release: **1.1.12** (tag `v1.1.12`, image on ghcr.io, GitHub
-  release marked Latest). Nothing unreleased; `CHANGELOG.md` has no `## Unreleased`.
-- The next release would be **1.1.13** (`python tools/bump.py 1.1.13`, whole suite on Windows and Linux, then
+- Latest release: **1.1.13** (tag `v1.1.13`, image on ghcr.io, GitHub release marked Latest). Nothing
+  unreleased; `CHANGELOG.md` has no `## Unreleased`. Only `main` exists on GitHub; no open PR or issue.
+- The next release would be **1.1.14** (`python tools/bump.py 1.1.14`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word). After 1.1.20 comes 1.2.0.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
 - Last runs: 712 tests OK on Windows (29 skipped) and on Linux; ruff clean.
 
-## Released 1.1.4 – 1.1.12 (for context)
+## Released 1.1.4 – 1.1.13 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
@@ -39,6 +39,9 @@ never committed); this file only says where the work stands.
   `POST /api/stacks/<name>/restart` without `container` → `stackops.stack_action(name, 'restart')`, with one → that
   container only, as before; operation kind `stack-restart` (Activity: *Restart*). Tests: `test_activity.SourceTest`,
   `test_operations`, `page_logic.js` (moreItems).
+- 1.1.13: the SIGTERM handler is set before the start-up line is printed (`server.main`): `test_shutdown` sends
+  SIGTERM as soon as it reads that line and failed once on CI (exit -15, the v1.1.12 tag's test run); not
+  reproduced locally (0 of 40 in WSL, before and after). Dependabot: ruff 0.17.7, `actions/setup-node` 7.2.0.
 
 ## Open, nothing started
 

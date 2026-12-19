@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.13
+
+- A stop (`podman stop`, systemd: SIGTERM) right after the start no longer kills the page: the handler that ends
+  it cleanly is set before the start-up line is printed (the test that stops it at once failed now and then on CI).
+- Tools: ruff 0.17.7; CI: `actions/setup-node` 7.2.0.
+
 ## 1.1.12
 
 - A whole stack can be restarted (`podman-compose restart`: the same containers, nothing pulled or recreated):
