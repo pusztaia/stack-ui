@@ -44,6 +44,10 @@ write it.
   filters on *Automatic update* and switches it for the ticked stacks at once. A stack that was last deployed
   before 1.0.24 must be updated from the page once before the schedule touches it. Switch it on only for
   images you trust: the page does not verify signatures.
+- **Links**: the web pages of the host in one place (instead of a dashboard such as Heimdall): every published TCP
+  port of a running container as a link, by stack. *Edit* hides what is no web page (an API or a torrent port);
+  *Add link* adds what the ports do not show (a service with `network_mode: host`, the router), with a name and an
+  http(s) address. What is hidden and added is kept in the data folder (`links.json`).
 - **Containers**: every container, its stack, state and published ports (as links); start, stop, restart, logs,
   details (the inspect, secret-looking values masked), remove (only outside a stack).
 - **Images**: sizes and users; pull, tag, remove (only unused: tick several to remove them at once, *Select untagged*

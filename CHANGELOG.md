@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Links.* A new view with the host's web pages, instead of a dashboard such as Heimdall: every published TCP port
+  of a running container as a link, by stack (the address: the IP the port is bound to, else the host the page was
+  opened at). *Edit* hides a link (an API, WebSocket or torrent port) and shows the hidden ones again; *Add link*
+  adds one by hand (a name and an http:// or https:// address: a service with `network_mode: host`, the router),
+  to edit or remove later. Kept in the data folder (`links.json`); `GET`/`POST /api/links`, not with the API token.
+
 ## 1.1.5
 
 - *Theme.* The saved theme is set before the page is drawn (a saved light theme flashed dark first); with none

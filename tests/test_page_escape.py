@@ -23,7 +23,7 @@ PAYLOADS = {
     'cell': '</td><b id=PWN4>',
 }
 # (route, does hostile text reach it?) - the views that list what Podman and the stack folders hold
-DATA_ROUTES = ['stacks', 'stacks/web', 'stacks/web/files', 'containers', 'images', 'networks', 'volumes', 'secrets']
+DATA_ROUTES = ['stacks', 'stacks/web', 'stacks/web/files', 'containers', 'links', 'images', 'networks', 'volumes', 'secrets']
 OTHER_ROUTES = ['stacks/web/history', 'stacks/web/diff', 'resources', 'health', 'activity', 'settings']
 
 
@@ -45,12 +45,14 @@ class PageEscapeTest(Base):
         p = PAYLOADS
         self.mock.add_container(p['img'], project='web', image=p['svg'], networks=[p['cell']], volumes=[p['script']],
                                 labels={p['script']: p['img']}, env=[f'K={p["svg"]}'],
-                                ports=[{'host_ip': p['svg'], 'container_port': 80, 'host_port': 8080, 'protocol': p['cell']}])
+                                ports=[{'host_ip': p['svg'], 'container_port': 80, 'host_port': 8080, 'protocol': p['cell']},
+                                       {'host_ip': p['svg'], 'container_port': 81, 'host_port': 8081, 'protocol': 'tcp'}])
         self.mock.add_container(p['svg'], image=p['script'], state=p['cell'], labels={'io.podman.compose.project': p['img']})
         self.mock.images.append({'Id': 'imgA', 'RepoTags': [p['svg'], p['script']], 'RepoDigests': [p['img']], 'Size': 1, 'Created': 1})
         self.mock.networks.append({'name': p['img'], 'driver': p['svg'], 'subnets': [{'subnet': p['script'], 'gateway': p['cell']}]})
         self.mock.volumes.append({'Name': p['cell'], 'Driver': p['svg'], 'Mountpoint': p['script']})
         self.mock.secrets[p['img']] = b'x'
+        self.ui.links.save({'hidden': [], 'added': [{'name': p['img'] + p['script'], 'url': 'http://x/?' + p['cell'].replace(' ', '').replace('<', '').replace('>', '')}]})
         server = ThreadingHTTPServer(('127.0.0.1', 0), self.ui.Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
