@@ -62,6 +62,7 @@ class OperationTest(Base):
     def test_the_description_of_every_kind_reads_naturally(self):
         cases = {'deploy': ('web', 'the deploy of web'), 'stack-start': ('web', 'starting web'),
                  'stack-stop': ('web', 'stopping web'), 'stack-delete': ('web', 'deleting web'),
+                 'stack-restart': ('web', 'restarting web'),
                  'restart': ('db of web', 'restarting db of web'),
                  'container': ('web stop', 'the container action "web stop"'),
                  'image-pull': ('docker.io/library/nginx:1', 'pulling docker.io/library/nginx:1'),

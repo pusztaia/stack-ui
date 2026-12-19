@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A whole stack can be restarted (`podman-compose restart`: the same containers, nothing pulled or recreated):
+  *Restart* on the stack's page and *Restart stack…* in its menu; `POST /api/stacks/<name>/restart` without a
+  container named. Written to the Activity log as *Restart*.
+
 ## 1.1.11
 
 - *Links*: a site's icon is also looked for in a web app's icon folder (`/icons/favicon-32.png`,

@@ -32,7 +32,7 @@ AUTOSTART = True           # the tests switch the watcher thread off
 WATCH_EVERY = 60.0         # seconds between two looks
 SHOW = ('all', 'changes', 'warnings', 'failed', 'sign-ins')
 NOT_OK = {'failed', 'cancelled', 'rolled-back', 'rollback-failed'}
-STACK_KINDS = {'deploy', 'rollback', 'rollback-discard', 'auto-update', 'stack-start', 'stack-stop', 'stack-delete'}
+STACK_KINDS = {'deploy', 'rollback', 'rollback-discard', 'auto-update', 'stack-start', 'stack-stop', 'stack-restart', 'stack-delete'}
 
 LOCK = threading.Lock()
 ACTOR = threading.local()  # .source while a request runs: 'page' or 'script' (server.Handler.api)

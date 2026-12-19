@@ -325,5 +325,15 @@ check('the routes', () => {
   eq(route('#/whatever'), { view: 'stacks' });
 });
 
+check('moreItems: a running stack can be restarted whole, a stopped or protected one not', () => {
+  page(`STACKS = [{ name: 'up', stack: { status: 1 } }, { name: 'down', stack: { status: 0 } },
+    { name: 'own', protected: true, stack: { status: 1 } }]`);
+  const restart = (n) => page('moreItems')(n).find((i) => i.label === 'Restart stack…');
+  eq(restart('up').disabled, false);
+  eq(restart('down').disabled, true);
+  eq(restart('own'), undefined);
+  page('STACKS = []');
+});
+
 console.log(failed ? `FAILED ${failed} of ${ran}` : `OK ${ran}`);
 process.exit(failed ? 1 : 0);

@@ -165,6 +165,12 @@ class SourceTest(ActivityBase):
         self.assertEqual([(e['kind'], e['source']) for e in self.entries()],
                          [('image-pull', 'schedule'), ('stack-start', 'script'), ('stack-stop', 'page')])
 
+    def test_the_whole_stack_restarts_without_a_container_named(self):
+        self.assertEqual(self.call('POST', '/api/stacks/web/restart'), (200, {'ok': True, 'action': 'restart',
+                                                                             'folderRemoved': False}))
+        self.assertEqual(self.compose_calls()[-1][-1], 'restart')
+        self.assertEqual([(e['kind'], e['target']) for e in self.entries()], [('stack-restart', 'web')])
+
     def test_the_route_is_open_to_the_api_token_too(self):
         self.assertEqual(self.call('POST', '/api/stacks/web/stop')[0], 200)
         code, body = self.call('GET', '/api/activity?show=changes&limit=10')

@@ -566,6 +566,7 @@ function moreItems(name) {
     { label: 'History', run: () => go(`#/stacks/${enc(name)}/history`) },
     { label: 'Compare with deployed', disabled: !s?.stack, run: () => go(`#/stacks/${enc(name)}/diff`) },
   ];
+  if (s?.stack && !s.protected) items.push({ label: 'Restart stack…', disabled: s.stack.status !== 1, run: () => confirmPower(name, 'restart') });
   if (s && !s.protected) items.push({ sep: true }, { label: s.stack ? 'Delete stack…' : 'Delete stack folder…', danger: true, run: () => showDelete(name) });
   return items;
 }
@@ -1121,7 +1122,7 @@ $('view').addEventListener('change', (ev) => {
 function act(a, name, btn) {
   if (a === 'deploy') return startDeploy(name);
   if (a === 'rollback') return showRollback(name);
-  if (a === 'start' || a === 'stop') return confirmPower(name, a);
+  if (a === 'start' || a === 'stop' || a === 'restart-stack') return confirmPower(name, a === 'restart-stack' ? 'restart' : a);
   if (a === 'diff') return go(`#/stacks/${enc(name)}/diff`);
   if (a === 'more') return !$('menu').hidden && $('menu').dataset.for === btn.dataset.name ? closeMenu() : openMenu(btn, moreItems(name));
   if (a === 'sel-clear') { SELECTED.clear(); return renderTable(); }
@@ -1168,6 +1169,7 @@ function renderDetailHead() {
       <div><h1>${n}</h1><p class="sub">${STATE_LABEL[state]}</p></div></div>
     <div class="head-actions">
       ${s.protected ? '<span class="tag t-idle">Protected: not stopped, updated or deleted from here</span>' : `${st ? `<button data-act="${st.status === 1 ? 'stop' : 'start'}" data-name="${n}">${icon(st.status === 1 ? 'stop' : 'play', 'fill')}<span>${st.status === 1 ? 'Stop' : 'Start'}</span></button>` : ''}
+      ${st?.status === 1 ? `<button data-act="restart-stack" data-name="${n}">${icon('refresh')}<span>Restart</span></button>` : ''}
       ${s.rollback ? `<button data-act="rollback" data-name="${n}">${icon('refresh')}<span>Roll back…</span></button>` : ''}
       <button class="primary" data-act="deploy" data-name="${n}">${icon('update')}<span>${st ? 'Update' : 'Create'}</span></button>`}
       <button class="icon-btn" data-act="more" data-name="${n}" title="More" aria-label="More actions" aria-haspopup="menu">${icon('more', 'fill')}</button>
@@ -1456,18 +1458,20 @@ async function tabDiff(name) {
 
 // ---------- actions with a confirmation ----------
 function confirmPower(name, action) {
-  const label = action === 'stop' ? 'Stop' : 'Start';
-  const text = action === 'stop'
-    ? `Stops every container of <b>${esc(name)}</b>. They stay, and <i>Start</i> brings them back.`
-    : `Starts the containers of <b>${esc(name)}</b> again.`;
+  const label = { stop: 'Stop', start: 'Start', restart: 'Restart' }[action];
+  const text = {
+    stop: `Stops every container of <b>${esc(name)}</b>. They stay, and <i>Start</i> brings them back.`,
+    start: `Starts the containers of <b>${esc(name)}</b> again.`,
+    restart: `Stops every container of <b>${esc(name)}</b> and starts them again (the same containers: nothing is pulled or recreated).`,
+  }[action];
   openDialog(`${label} ${name}`, `<p>${text}</p><div id="dlg-err"></div>`,
     `<button data-close>Cancel</button><button class="primary" id="do-power">${label}</button>`);
   $('do-power').addEventListener('click', async () => {
-    $('do-power').disabled = true; $('do-power').textContent = action === 'stop' ? 'Stopping…' : 'Starting…';
+    $('do-power').disabled = true; $('do-power').textContent = { stop: 'Stopping…', start: 'Starting…', restart: 'Restarting…' }[action];
     try {
       await api(`/api/stacks/${enc(name)}/${action}`, { method: 'POST', body: '{}' });
       closeDialog();
-      toast(`${action === 'stop' ? 'Stopped' : 'Started'} ${name}`);
+      toast(`${{ stop: 'Stopped', start: 'Started', restart: 'Restarted' }[action]} ${name}`);
     } catch (e) {
       $('dlg-err').innerHTML = errBox(e.message); $('do-power').textContent = label; $('do-power').disabled = false;
     }
@@ -2599,7 +2603,8 @@ function renderHealth() {
 // ---------- activity: what changed and what happened to the containers (activity.py) ----------
 let ACT = null;
 const ACT_KIND = { deploy: 'Deploy', rollback: 'Roll back', 'rollback-discard': 'Rollback point discarded',
-  'auto-update': 'Automatic update', 'stack-start': 'Start', 'stack-stop': 'Stop', 'stack-delete': 'Delete',
+  'auto-update': 'Automatic update', 'stack-start': 'Start', 'stack-stop': 'Stop', 'stack-restart': 'Restart',
+  'stack-delete': 'Delete',
   restart: 'Restart', container: 'Container', 'image-pull': 'Image pull', 'image-tag': 'Image tag',
   'image-remove': 'Image removed', 'images-remove': 'Images removed', 'images-prune': 'Images removed',
   network: 'Network', volume: 'Volume', secret: 'Secret', backup: 'Backup',
