@@ -616,16 +616,17 @@ def main(argv: list[str] | None = None) -> int:
     server = Server((args.bind, args.port), Handler)
     url = f'http://{"127.0.0.1" if args.bind in ("0.0.0.0", "::") else args.bind}:{args.port}/'
     podman = f'socket {pa.API_URL or pa.SOCKET}' if pa.configured() else 'not available'
-    print(f'Stack UI {__version__}: {url}  (stacks in {st.STACKS_DIR}; settings in {auth.SETTINGS_FILE}; Podman {podman}; '
-          f'{"password" if Config.password_hash else "no password, this computer only"}; Ctrl+C stops it)', flush=True)
-    if not args.no_browser:
-        threading.Timer(0.5, webbrowser.open, (url,)).start()
     def stop(*_):  # a thread: serve_forever runs in this one, and shutdown() waits for it to return
         threading.Thread(target=server.shutdown, daemon=True).start()
     try:
         signal.signal(signal.SIGTERM, stop)   # podman stop, systemd: leave at once instead of waiting for SIGKILL
     except ValueError:                        # not the main thread
         pass
+    # (the handler before the line below: whoever waits for that line may send SIGTERM at once)
+    print(f'Stack UI {__version__}: {url}  (stacks in {st.STACKS_DIR}; settings in {auth.SETTINGS_FILE}; Podman {podman}; '
+          f'{"password" if Config.password_hash else "no password, this computer only"}; Ctrl+C stops it)', flush=True)
+    if not args.no_browser:
+        threading.Timer(0.5, webbrowser.open, (url,)).start()
     schedule.start_thread(scheduled_check, auto_update)   # (after the handler: a stop must not find none)
     activity.start_thread()
     try:
