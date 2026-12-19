@@ -271,7 +271,7 @@ check('linkHtml: an icon set by hand first, then the usual places of a site icon
   };
   const auto = tries({ key: 'jellyfin:8096', name: 'jellyfin', port: 8096, url: 'http://h:8096/' });
   eq(auto[0], 'http://h:8096/favicon.ico');
-  for (const path of ['/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico']) {
+  for (const path of ['/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico', '/icons/favicon-32.png', '/static/icons/favicon-32.png']) {
     if (!auto.includes(`http://h:8096${path}`)) throw new Error(`${path} is not tried: ${auto}`);
   }
   eq(tries({ key: 'j:1', name: 'j', port: 1, url: 'http://h:1/', icon: 'http://h:1/i.png' })[0], 'http://h:1/i.png');

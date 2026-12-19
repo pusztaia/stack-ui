@@ -1764,8 +1764,10 @@ function portUrl(p, host = location.hostname) {
   const scheme = [443, 8443].includes(Number(p.container)) ? 'https' : 'http';   // the usual TLS ports inside an image
   return `${scheme}://${h.includes(':') ? `[${h}]` : h}:${p.port}/`;
 }
-// where apps usually keep their icon (/web/: Jellyfin; /images/favicon/: Nginx Proxy Manager); tried in this order
-const ICON_PATHS = ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico', '/images/favicon/favicon.ico'];
+// where apps usually keep their icon (/web/: Jellyfin; /images/favicon/: Nginx Proxy Manager; /icons/ and
+// /static/icons/: a web app's icon folder, e.g. BenchMate and CalorieLog); tried in this order
+const ICON_PATHS = ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico', '/images/favicon/favicon.ico',
+  '/icons/favicon-32.png', '/static/icons/favicon-32.png'];
 function linkGroups(containers, saved, host = location.hostname) {
   const hidden = new Set(saved.hidden);
   const icons = saved.icons || {};
