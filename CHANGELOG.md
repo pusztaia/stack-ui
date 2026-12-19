@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.11
 
 - *Links*: a site's icon is also looked for in a web app's icon folder (`/icons/favicon-32.png`,
   `/static/icons/favicon-32.png`), where BenchMate and CalorieLog keep theirs.
