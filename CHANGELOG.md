@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.8
 
 - *Links*: each link shows the service's own icon (its `/favicon.ico`, loaded by the browser; the server fetches
   nothing), or the first letter of its name where there is none.
