@@ -190,6 +190,18 @@ class RunComposeTest(Base):
             self.run_up()
         self.assertEqual(self.wait_gone(self.processes()), [])
 
+    @unittest.skipUnless(POSIX, 'process groups: POSIX only')
+    def test_a_command_killed_after_the_grace_is_reaped_at_once(self):
+        # without the wait after SIGKILL the leader stayed a zombie until Python's next Popen: alive to os.kill(pid, 0)
+        # (test_a_command_that_ignores_sigterm_is_killed_after_the_grace failed on CI now and then)
+        proc = subprocess.Popen([sys.executable, '-c', 'import signal, time\n'
+                                 'signal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint("ready", flush=True)\ntime.sleep(30)'],
+                                stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(proc.stdout.close)
+        self.assertEqual(proc.stdout.readline().strip(), 'ready')   # the SIGTERM handler is set
+        st.kill_tree(proc, grace=0.1)
+        self.assertEqual(proc.returncode, -9)
+
     def test_cancel_while_it_runs(self):
         self.hang('up:30')
         op = types.SimpleNamespace(proc=None, cancelled=False)
