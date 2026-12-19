@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.12
 
 - A whole stack can be restarted (`podman-compose restart`: the same containers, nothing pulled or recreated):
   *Restart* on the stack's page and *Restart stack…* in its menu; `POST /api/stacks/<name>/restart` without a
