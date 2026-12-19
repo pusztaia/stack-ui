@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.6
 
 - *Links.* A new view with the host's web pages, instead of a dashboard such as Heimdall: every published TCP port
   of a running container as a link, by stack (the address: the IP the port is bound to, else the host the page was
