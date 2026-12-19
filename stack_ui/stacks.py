@@ -338,6 +338,10 @@ def kill_tree(proc, grace: float | None = None) -> None:
         os.killpg(proc.pid, signal.SIGKILL)         # what outlived the SIGTERM
     except (ProcessLookupError, PermissionError):
         pass
+    try:
+        proc.wait(1)                                # reaped: no zombie left until Python's next Popen
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def not_ready(project: str) -> list[str]:

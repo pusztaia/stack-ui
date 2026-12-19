@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A podman-compose command that had to be killed (it ignored the stop at its time limit or on *Cancel*) is reaped
+  at once instead of staying a zombie process until the next command (a test failed on CI now and then because of it).
+
 ## 1.1.14
 
 - From the UI review: at about 1024 px the last buttons of a table row (*Details*, *Remove* in Containers, a
