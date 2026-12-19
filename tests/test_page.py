@@ -212,6 +212,14 @@ class LinksPageTest(Base):
         self.assertIn('openDialog(', page[start:start + 800])
 
 
+    def test_the_stack_panels_stand_side_by_side(self):
+        page = (Path(__file__).resolve().parent.parent / 'stack_ui' / 'page.html').read_text(encoding='utf-8')
+        body = page[page.index('  #ln-body {'):]
+        self.assertIn('columns:', body[:body.index('}')])               # as many columns as fit, one on a phone
+        panel = page[page.index('  #ln-body > .panel {'):]
+        self.assertIn('break-inside: avoid', panel[:panel.index('}')])  # a stack is never cut between two columns
+
+
 class LayoutTest(Base):
     """The layout fixes of the UI review: every view and control reachable on a short window, a tablet and a phone."""
     def setUp(self):
