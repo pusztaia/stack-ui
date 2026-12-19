@@ -205,6 +205,13 @@ class PageTest(Base):
             self.assertIn(name, page, name)
 
 
+class LinksPageTest(Base):
+    def test_removing_an_added_link_asks_first(self):
+        page = (Path(__file__).resolve().parent.parent / 'stack_ui' / 'page.html').read_text(encoding='utf-8')
+        start = page.index("body.querySelectorAll('[data-ln-rm]')")
+        self.assertIn('openDialog(', page[start:start + 800])
+
+
 class LayoutTest(Base):
     """The layout fixes of the UI review: every view and control reachable on a short window, a tablet and a phone."""
     def setUp(self):
