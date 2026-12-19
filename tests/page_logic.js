@@ -257,9 +257,31 @@ check('parseHash: an empty address opens the chosen start page', () => {
 
 check('linkHtml: the site icon from the service itself, over the first letter of the name', () => {
   const html = page(`linkHtml({ key: 'stock:8768', name: 'homestock', port: 8768, url: 'http://192.0.2.10:8768/' }, { title: 'homestock' })`);
-  if (!html.includes('<span class="lk-ico" aria-hidden="true">H<img src="http://192.0.2.10:8768/favicon.ico" alt="" loading="lazy"></span>')) throw new Error(html);
+  if (!html.includes('<span class="lk-ico" aria-hidden="true">H<img src="http://192.0.2.10:8768/favicon.ico" data-next=')) throw new Error(html);
   const added = page(`linkHtml({ name: 'router', url: 'https://192.0.2.1/admin/x', index: 0 }, { title: 'Added', added: true })`);
   if (!added.includes('src="https://192.0.2.1/favicon.ico"')) throw new Error(added);
+});
+
+check('linkHtml: an icon set by hand first, then the usual places of a site icon, one after another', () => {
+  const tries = (l) => {
+    const html = page(`linkHtml(${JSON.stringify(l)}, { title: 'x' })`);
+    const src = html.match(/<img src="([^"]*)"/)[1];
+    const next = (html.match(/data-next="([^"]*)"/) || [, ''])[1];
+    return [src, ...next.split(' ').filter(Boolean)];
+  };
+  const auto = tries({ key: 'jellyfin:8096', name: 'jellyfin', port: 8096, url: 'http://h:8096/' });
+  eq(auto[0], 'http://h:8096/favicon.ico');
+  for (const path of ['/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico']) {
+    if (!auto.includes(`http://h:8096${path}`)) throw new Error(`${path} is not tried: ${auto}`);
+  }
+  eq(tries({ key: 'j:1', name: 'j', port: 1, url: 'http://h:1/', icon: 'http://h:1/i.png' })[0], 'http://h:1/i.png');
+});
+
+check('linkGroups: an icon set by hand for an automatic link goes with it', () => {
+  const cs = JSON.stringify([{ name: 'jf', state: 'running', stack: 'media', ports: [{ host: '', port: 8096, protocol: 'tcp' }] }]);
+  const saved = JSON.stringify({ hidden: [], added: [], icons: { 'jf:8096': 'http://h/i.png' } });
+  eq(page(`linkGroups(${cs}, ${saved}, 'h').groups[0].links[0].icon`), 'http://h/i.png');
+  eq(page(`linkGroups(${cs}, { hidden: [], added: [] }, 'h').groups[0].links[0].icon`), undefined);   // an older state has no icons
 });
 
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {

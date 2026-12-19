@@ -4,7 +4,10 @@ import os
 from tests.support import Base, fresh_server
 
 GOOD = {'hidden': ['omniroute-next:20229', 'heimdall:8443'],
-        'added': [{'name': 'Home Assistant', 'url': 'http://homeassistant.local:8123/'}]}
+        'added': [{'name': 'Home Assistant', 'url': 'http://homeassistant.local:8123/',
+                   'icon': 'http://homeassistant.local:8123/static/icons/favicon.ico'}],
+        'icons': {'jellyfin:8096': 'http://192.0.2.10:8096/web/favicon.ico'}}
+EMPTY = {'hidden': [], 'added': [], 'icons': {}}
 
 
 class LinksTest(Base):
@@ -16,7 +19,7 @@ class LinksTest(Base):
         self.file = self.ui.st.DATA / 'links.json'
 
     def test_nothing_saved_is_an_empty_state(self):
-        self.assertEqual(self.ui.links.view(), {'hidden': [], 'added': []})
+        self.assertEqual(self.ui.links.view(), EMPTY)
 
     def test_a_saved_state_is_kept_in_the_data_folder(self):
         self.assertEqual(self.ui.links.save(GOOD), GOOD)
@@ -46,9 +49,22 @@ class LinksTest(Base):
         self.file.parent.mkdir(parents=True, exist_ok=True)
         self.file.write_text(json.dumps({'hidden': ['ok:80', 'bad'], 'added': [
             {'name': 'x', 'url': 'javascript:alert(1)'}, {'name': 'y', 'url': 'http://y/'}]}), encoding='utf-8')
-        self.assertEqual(self.ui.links.view(), {'hidden': ['ok:80'], 'added': [{'name': 'y', 'url': 'http://y/'}]})
+        self.assertEqual(self.ui.links.view(), {'hidden': ['ok:80'], 'added': [{'name': 'y', 'url': 'http://y/'}], 'icons': {}})
+        self.file.write_text(json.dumps({'icons': {'ok:80': 'http://x/i.png', 'bad': 'http://x/', 'b:1': 'javascript:x'}}),
+                             encoding='utf-8')
+        self.assertEqual(self.ui.links.view()['icons'], {'ok:80': 'http://x/i.png'})
         self.file.write_text('not json', encoding='utf-8')
-        self.assertEqual(self.ui.links.view(), {'hidden': [], 'added': []})
+        self.assertEqual(self.ui.links.view(), EMPTY)
+
+    def test_an_icon_is_a_web_address_too(self):
+        ok = self.ui.links.save({'added': [{'name': 'x', 'url': 'http://x/', 'icon': ' '}], 'icons': {'a:1': 'https://a/i.svg'}})
+        self.assertEqual(ok['added'], [{'name': 'x', 'url': 'http://x/'}])       # an empty icon is no icon
+        self.assertEqual(ok['icons'], {'a:1': 'https://a/i.svg'})
+        for bad in ({'added': [{'name': 'x', 'url': 'http://x/', 'icon': 'javascript:alert(1)'}]},
+                    {'icons': {'a:1': 'data:image/png;base64,AA'}}, {'icons': {'a': 'http://a/'}},
+                    {'icons': ['a:1']}, {'icons': {f'a:{i}': 'http://a/' for i in range(1, 202)}}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.ui.links.save(bad)
 
     def test_the_routes_are_the_pages_only(self):
         for method in ('GET', 'POST'):
