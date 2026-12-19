@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.7
 
 - *Links*: a port that is 443 or 8443 inside the container opens as `https://` and is marked *https*; the port
   stands out on each link (one container's ports were hard to tell apart); removing a link added by hand asks first.
