@@ -46,6 +46,7 @@ from . import core, auth, stackfiles, registry, usage, image_ops, podman_objects
 from . import backups
 from . import podman_api as pa
 from . import activity
+from . import links
 from . import schedule
 from . import stacks as st
 from .auth import *  # noqa: F401,F403 - the names the handler and the tests use
@@ -189,6 +190,8 @@ ROUTES = [
     route('POST', 'settings/token', lambda a, d, q: api_token(d), page_only=True),
     route('GET', 'operation', lambda a, d, q: operation_route(a, d, q)),
     route('POST', 'operation/cancel', lambda a, d, q: cancel_operation(d)),
+    route('GET', 'links', lambda a, d, q: links.view(), page_only=True),
+    route('POST', 'links', lambda a, d, q: links.save(d), page_only=True),
     route('GET', 'schedule', lambda a, d, q: schedule_view(), page_only=True),
     route('POST', 'schedule', lambda a, d, q: schedule_save(d), page_only=True),
     route('POST', 'schedule/run', lambda a, d, q: schedule_run(), page_only=True),

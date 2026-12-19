@@ -205,6 +205,23 @@ check('imageHtml: an image name breaks after / and :, never inside a word, and s
   eq(page("imageHtml('<b>/x')"), '&lt;b&gt;/<wbr>x');
 });
 
+check('linkGroups: the running containers\' TCP ports by stack, the added ones first, the hidden ones apart', () => {
+  const cs = JSON.stringify([
+    { name: 'omni', state: 'running', stack: 'omniroute', ports: [{ host: '192.0.2.10', port: 20228, protocol: 'tcp' }, { host: '192.0.2.10', port: 20229, protocol: 'tcp' }] },
+    { name: 'stock', state: 'running', stack: 'homestock', ports: [{ host: '0.0.0.0', port: 8768, protocol: 'tcp' }] },
+    { name: 'dns', state: 'running', stack: '', ports: [{ host: '', port: 53, protocol: 'udp' }, { host: '', port: 8081, protocol: 'tcp' }] },
+    { name: 'old', state: 'exited', stack: 'homestock', ports: [{ host: '', port: 9000, protocol: 'tcp' }] }]);
+  const saved = JSON.stringify({ hidden: ['omni:20229'], added: [{ name: 'Router', url: 'http://192.0.2.1/' }] });
+  const r = page(`linkGroups(${cs}, ${saved}, 'pi.local')`);
+  eq(r.groups.map((g) => g.title).join(','), 'Added,homestock,omniroute,Other');
+  eq(r.groups[0].links[0].url, 'http://192.0.2.1/');
+  eq(r.groups[1].links.map((l) => l.url).join(','), 'http://pi.local:8768/');       // bound to every address: the page's host
+  eq(r.groups[2].links.map((l) => l.url).join(','), 'http://192.0.2.10:20228/');    // 20229 is hidden
+  eq(r.groups[3].links.map((l) => `${l.name}:${l.port}`).join(','), 'dns:8081');   // no UDP, no stopped container
+  eq(r.hidden.map((l) => l.key).join(','), 'omni:20229');
+  eq(page(`linkGroups([], { hidden: [], added: [] }, 'h').groups.length`), 0);
+});
+
 check('serviceChoiceHtml: the services of an update, those with a newer image ticked', () => {
   const plan = (partial) => JSON.stringify({ action: 'update', partial, services: [
     { name: 'app', image: 'docker.io/x/app:1', containers: ['web-app'] }, { name: 'db', image: 'docker.io/x/db:2', containers: ['web-db'] }] });
