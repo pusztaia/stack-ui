@@ -1764,8 +1764,11 @@ function portUrl(p, host = location.hostname) {
   const scheme = [443, 8443].includes(Number(p.container)) ? 'https' : 'http';   // the usual TLS ports inside an image
   return `${scheme}://${h.includes(':') ? `[${h}]` : h}:${p.port}/`;
 }
+// where apps usually keep their icon (/web/: Jellyfin; /images/favicon/: Nginx Proxy Manager); tried in this order
+const ICON_PATHS = ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/web/favicon.ico', '/images/favicon/favicon.ico'];
 function linkGroups(containers, saved, host = location.hostname) {
   const hidden = new Set(saved.hidden);
+  const icons = saved.icons || {};
   const byStack = {};
   const hiddenLinks = [];
   for (const c of containers) {
@@ -1773,6 +1776,7 @@ function linkGroups(containers, saved, host = location.hostname) {
     for (const p of c.ports) {
       if (p.protocol !== 'tcp') continue;
       const link = { key: `${c.name}:${p.port}`, name: c.name, port: p.port, url: portUrl(p, host) };
+      if (icons[link.key]) link.icon = icons[link.key];
       if (hidden.has(link.key)) { hiddenLinks.push(link); continue; }
       (byStack[c.stack || ''] ||= []).push(link);
     }
@@ -1782,7 +1786,7 @@ function linkGroups(containers, saved, host = location.hostname) {
   if (byStack['']) groups.push({ title: 'Other', links: byStack[''] });
   return { groups, hidden: hiddenLinks };
 }
-let LINKS_SAVED = { hidden: [], added: [] };
+let LINKS_SAVED = { hidden: [], added: [], icons: {} };
 let LINKS_SHOWN = { groups: [], hidden: [] };    // the last list read, for the search to filter without reading again
 let LINKS_QUERY = '';
 function filterLinks(groups, q) {
@@ -1809,13 +1813,27 @@ function linkDialog(index) {
   openDialog(old ? 'Edit link' : 'Add link', `<div id="dlg-err"></div>
     <p class="muted small">A service the ports do not show: one with <code>network_mode: host</code>, or another device.</p>
     <label class="field"><span>Name</span><input type="text" id="ln-name" maxlength="80" autocomplete="off" value="${esc(old?.name || '')}"></label>
-    <label class="field"><span>Address (http:// or https://)</span><input type="url" id="ln-url" autocomplete="off" spellcheck="false" placeholder="http://${esc(location.hostname)}:8123/" value="${esc(old?.url || '')}"></label>`,
+    <label class="field"><span>Address (http:// or https://)</span><input type="url" id="ln-url" autocomplete="off" spellcheck="false" placeholder="http://${esc(location.hostname)}:8123/" value="${esc(old?.url || '')}"></label>
+    <label class="field"><span>Icon address (optional; else the site's own icon is looked for)</span><input type="url" id="ln-icon" autocomplete="off" spellcheck="false" placeholder="http://${esc(location.hostname)}:8123/favicon.png" value="${esc(old?.icon || '')}"></label>`,
     `<button data-close>Cancel</button><button class="primary" id="ln-go">${old ? 'Save' : 'Add link'}</button>`);
   $('ln-go').addEventListener('click', () => {
-    const link = { name: $('ln-name').value.trim(), url: $('ln-url').value.trim() };
+    const link = { name: $('ln-name').value.trim(), url: $('ln-url').value.trim(), icon: $('ln-icon').value.trim() };
     const added = [...LINKS_SAVED.added];
     if (old) added[index] = link; else added.push(link);
     saveLinks({ ...LINKS_SAVED, added }, old ? `Saved ${link.name}` : `Added ${link.name}`);
+  });
+}
+function iconDialog(key, name) {
+  const old = (LINKS_SAVED.icons || {})[key] || '';
+  openDialog(`Icon of ${name}`, `<div id="dlg-err"></div>
+    <p class="muted small">Where the site keeps its icon, when it is not one of the usual places (<code>/favicon.ico</code> and the like). Empty: look in those again.</p>
+    <label class="field"><span>Icon address (http:// or https://)</span><input type="url" id="ic-url" autocomplete="off" spellcheck="false" value="${esc(old)}"></label>`,
+    '<button data-close>Cancel</button><button class="primary" id="ic-go">Save</button>');
+  $('ic-go').addEventListener('click', () => {
+    const icons = { ...(LINKS_SAVED.icons || {}) };
+    const url = $('ic-url').value.trim();
+    if (url) icons[key] = url; else delete icons[key];
+    saveLinks({ ...LINKS_SAVED, icons }, url ? `Icon set for ${name}` : `Icon of ${name}: looked for again`);
   });
 }
 function linkHtml(l, group) {
@@ -1823,9 +1841,11 @@ function linkHtml(l, group) {
     : `<span class="lk-port">:${l.port}</span>${/^https:/i.test(l.url) ? ' <span class="tag t-idle">https</span>' : ''}`;
   const tools = !LINKS_EDIT ? '' : group.added
     ? `<button class="icon-btn" data-ln-edit="${l.index}" title="Edit" aria-label="Edit ${esc(l.name)}">${icon('edit')}</button><button class="icon-btn" data-ln-rm="${l.index}" title="Remove" aria-label="Remove ${esc(l.name)}">${icon('trash')}</button>`
-    : `<button class="icon-btn" data-ln-hide="${esc(l.key)}" title="Hide" aria-label="Hide ${esc(l.name)} ${l.port}">${icon('hide')}</button>`;
+    : `<button class="icon-btn" data-ln-icon="${esc(l.key)}" data-name="${esc(l.name)}" title="Icon" aria-label="Icon of ${esc(l.name)} ${l.port}">${icon('images')}</button><button class="icon-btn" data-ln-hide="${esc(l.key)}" title="Hide" aria-label="Hide ${esc(l.name)} ${l.port}">${icon('hide')}</button>`;
   const origin = l.url.match(/^https?:\/\/[^/?#]+/i)?.[0] || '';
-  const ico = `<span class="lk-ico" aria-hidden="true">${esc([...l.name][0]?.toUpperCase() || '?')}${origin ? `<img src="${esc(origin)}/favicon.ico" alt="" loading="lazy">` : ''}</span>`;
+  const tries = [l.icon, ...(origin ? ICON_PATHS.map((path) => origin + path) : [])].filter(Boolean);
+  const ico = `<span class="lk-ico" aria-hidden="true">${esc([...l.name][0]?.toUpperCase() || '?')}${tries.length
+    ? `<img src="${esc(tries[0])}" data-next="${esc(tries.slice(1).join(' '))}" alt="" loading="lazy">` : ''}</span>`;
   return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener">${ico}<span class="lk-text"><b>${esc(l.name)}</b><span>${sub}</span></span></a>${tools}</div>`;
 }
 async function viewLinks() {
@@ -1870,12 +1890,19 @@ function renderLinks() {
       || none)
     + (LINKS_EDIT && hidden.length ? `<section class="panel"><h2>Hidden</h2><div class="lks">${hidden.map((l) => `<div class="lk"><span class="muted"><b>${esc(l.name)}</b><span class="files">:${l.port}</span></span><button class="small" data-ln-show="${esc(l.key)}">Show</button></div>`).join('')}</div></section>` : '');
   const body = $('ln-body');
-  // a service without /favicon.ico (or with a certificate the browser refuses) keeps the letter
+  // each place in turn; a site with none of them (or a certificate the browser refuses) keeps the letter
   body.querySelectorAll('.lk-ico img').forEach((img) => {
-    if (img.complete) { if (img.naturalWidth) img.classList.add('ok'); else img.remove(); return; }
+    const next = () => {
+      const [src, ...rest] = img.dataset.next.split(' ').filter(Boolean);
+      if (!src) { img.remove(); return; }
+      img.dataset.next = rest.join(' ');
+      img.src = src;
+    };
     img.addEventListener('load', () => img.classList.add('ok'));
-    img.addEventListener('error', () => img.remove());
+    img.addEventListener('error', next);
+    if (img.complete) { if (img.naturalWidth) img.classList.add('ok'); else next(); }
   });
+  body.querySelectorAll('[data-ln-icon]').forEach((b) => b.addEventListener('click', () => iconDialog(b.dataset.lnIcon, b.dataset.name)));
   body.querySelectorAll('[data-ln-hide]').forEach((b) => b.addEventListener('click', () =>
     saveLinks({ ...LINKS_SAVED, hidden: [...LINKS_SAVED.hidden, b.dataset.lnHide] }, 'Hidden')));
   body.querySelectorAll('[data-ln-show]').forEach((b) => b.addEventListener('click', () =>

@@ -1,6 +1,7 @@
-"""The Links view's own state: the automatic links hidden ("<container>:<host port>") and the links added by hand
-({name, url}), in STACK_UI_DATA/links.json, never in a stack's folder. The automatic links themselves are the
-running containers' published TCP ports (GET /api/containers): the page builds them.
+"""The Links view's own state: the automatic links hidden ("<container>:<host port>"), the links added by hand
+({name, url, icon?}) and the icons set by hand for automatic links ({"<container>:<host port>": url}), in
+STACK_UI_DATA/links.json, never in a stack's folder. The automatic links themselves are the running containers'
+published TCP ports (GET /api/containers): the page builds them.
 See docs/superpowers/specs/2026-12-19-links-design.md."""
 import json
 import os
@@ -23,18 +24,42 @@ def _hidden(item) -> str:
     return item
 
 
+def _web(url: str, what: str) -> str:
+    parts = urlsplit(url)
+    # http(s) only: a javascript: or data: address would run in the page
+    if (len(url) > MAX_URL or parts.scheme.lower() not in ('http', 'https') or not parts.netloc
+            or re.search(r'[\s<>"\'`]', url)):
+        raise ValueError(f'{what}: the address must be an http:// or https:// URL')
+    return url
+
+
 def _added(item) -> dict:
     if not isinstance(item, dict):
         raise ValueError('a link added by hand is {name, url}')
     name, url = str(item.get('name') or '').strip(), str(item.get('url') or '').strip()
     if not name or len(name) > MAX_NAME:
         raise ValueError(f'a link needs a name of at most {MAX_NAME} characters')
-    parts = urlsplit(url)
-    # http(s) only: a javascript: or data: address would run in the page
-    if (len(url) > MAX_URL or parts.scheme.lower() not in ('http', 'https') or not parts.netloc
-            or re.search(r'[\s<>"\'`]', url)):
-        raise ValueError(f'"{name}": the address must be an http:// or https:// URL')
-    return {'name': name, 'url': url}
+    out = {'name': name, 'url': _web(url, f'"{name}"')}
+    icon = str(item.get('icon') or '').strip()
+    if icon:
+        out['icon'] = _web(icon, f'"{name}", its icon')
+    return out
+
+
+def _icons(data: dict, strict: bool) -> dict:
+    value = data.get('icons', {})
+    if not isinstance(value, dict) or len(value) > MAX_LINKS:
+        if strict:
+            raise ValueError(f'icons: at most {MAX_LINKS} of "<container>:<port>": address')
+        return {}
+    out = {}
+    for key, url in value.items():
+        try:
+            out[_hidden(key)] = _web(str(url or '').strip(), f'the icon of {key}')
+        except ValueError:
+            if strict:
+                raise
+    return out
 
 
 def _list(data: dict, key: str) -> list:
@@ -51,7 +76,7 @@ def clean(data, strict: bool) -> dict:
         if strict:
             raise ValueError('the links: {hidden, added}')
         data = {}
-    out = {'hidden': [], 'added': []}
+    out = {'hidden': [], 'added': [], 'icons': _icons(data, strict)}
     for key, check in (('hidden', _hidden), ('added', _added)):
         try:
             items = _list(data, key)

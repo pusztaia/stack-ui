@@ -58,3 +58,5 @@ is no web page and adds what the ports cannot show.
 
 - Each link shows the service's own `/favicon.ico`, loaded by the browser (the server fetches nothing); the
   first letter of the name stands in where there is none. A search field, and Links as a possible start page.
+- The icon is looked for in several usual places in turn; an icon address can be set by hand for any link
+  (`icons` in `links.json` for the automatic ones, `icon` on a link added by hand), http(s) only.

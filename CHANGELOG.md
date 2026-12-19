@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- *Links*: a site's icon is looked for in more places, one after another (`/favicon.ico`, `/favicon.png`,
+  `/favicon.svg`, `/apple-touch-icon.png`, Jellyfin's `/web/`, Nginx Proxy Manager's `/images/favicon/`); an icon
+  address can be set by hand for any link (*Edit*, the icon button; for a link added by hand, in its dialog), kept
+  in `links.json` (`icons`), an http(s) address only.
+
 ## 1.1.9
 
 - *Links*: the stacks' panels stand side by side in as many columns as fit (one on a phone), their links one under
