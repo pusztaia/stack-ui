@@ -290,6 +290,11 @@
   .lks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
   .lk { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: var(--r); background: var(--code); min-width: 0; }
   .lk > a, .lk > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; text-decoration: none; color: var(--text); overflow-wrap: anywhere; }
+  .lk > a { flex-direction: row; align-items: center; gap: 10px; }
+  .lk-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .lk-ico { position: relative; flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+            background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: var(--fs-base); overflow: hidden; }
+  .lk-ico img { position: absolute; inset: 3px; width: 20px; height: 20px; object-fit: contain; background: var(--panel); }
   .lk > a:hover { background: var(--hover); }
   .lk > button.small { margin-right: 8px; }
   .lk-port { font-family: var(--mono); font-size: var(--fs-body); font-weight: 600; color: var(--accent); }
@@ -1815,7 +1820,9 @@ function linkHtml(l, group) {
   const tools = !LINKS_EDIT ? '' : group.added
     ? `<button class="icon-btn" data-ln-edit="${l.index}" title="Edit" aria-label="Edit ${esc(l.name)}">${icon('edit')}</button><button class="icon-btn" data-ln-rm="${l.index}" title="Remove" aria-label="Remove ${esc(l.name)}">${icon('trash')}</button>`
     : `<button class="icon-btn" data-ln-hide="${esc(l.key)}" title="Hide" aria-label="Hide ${esc(l.name)} ${l.port}">${icon('hide')}</button>`;
-  return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.name)}</b><span>${sub}</span></a>${tools}</div>`;
+  const origin = l.url.match(/^https?:\/\/[^/?#]+/i)?.[0] || '';
+  const ico = `<span class="lk-ico" aria-hidden="true">${esc([...l.name][0]?.toUpperCase() || '?')}${origin ? `<img src="${esc(origin)}/favicon.ico" alt="" loading="lazy">` : ''}</span>`;
+  return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener">${ico}<span class="lk-text"><b>${esc(l.name)}</b><span>${sub}</span></span></a>${tools}</div>`;
 }
 async function viewLinks() {
   if (!$('ln-body')) {
@@ -1859,6 +1866,10 @@ function renderLinks() {
       || none)
     + (LINKS_EDIT && hidden.length ? `<section class="panel"><h2>Hidden</h2><div class="lks">${hidden.map((l) => `<div class="lk"><span class="muted"><b>${esc(l.name)}</b><span class="files">:${l.port}</span></span><button class="small" data-ln-show="${esc(l.key)}">Show</button></div>`).join('')}</div></section>` : '');
   const body = $('ln-body');
+  // a service without /favicon.ico (or with a certificate the browser refuses) keeps the letter
+  body.querySelectorAll('.lk-ico img').forEach((img) => {
+    if (img.complete && !img.naturalWidth) img.remove(); else img.addEventListener('error', () => img.remove());
+  });
   body.querySelectorAll('[data-ln-hide]').forEach((b) => b.addEventListener('click', () =>
     saveLinks({ ...LINKS_SAVED, hidden: [...LINKS_SAVED.hidden, b.dataset.lnHide] }, 'Hidden')));
   body.querySelectorAll('[data-ln-show]').forEach((b) => b.addEventListener('click', () =>

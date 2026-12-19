@@ -53,3 +53,8 @@ is no web page and adds what the ports cannot show.
 
 - The exact route names (e.g. `GET /api/links`, `POST /api/links` for the whole saved state), the icon, the
   view's layout on a phone, the file's write (atomic, like the settings).
+
+## Later additions
+
+- Each link shows the service's own `/favicon.ico`, loaded by the browser (the server fetches nothing); the
+  first letter of the name stands in where there is none. A search field, and Links as a possible start page.
