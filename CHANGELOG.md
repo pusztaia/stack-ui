@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.10
 
 - *Links*: a site's icon is looked for in more places, one after another (`/favicon.ico`, `/favicon.png`,
   `/favicon.svg`, `/apple-touch-icon.png`, Jellyfin's `/web/`, Nginx Proxy Manager's `/images/favicon/`); an icon
