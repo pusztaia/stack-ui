@@ -14,7 +14,8 @@ write it.
   updated with every save, restore or file delete on the page, so its folder stays what runs); create, update
   (pull, then only the containers that got a new image or a changed config are recreated: the others keep
   running; a stack of several images can update some of its services: the dialog ticks those *Check for updates*
-  found a newer image for, while the files are the ones last deployed), start, stop, delete (the containers, and, if
+  found a newer image for, while the files are the ones last deployed), start, stop, restart (every container of
+  the stack, nothing pulled or recreated), delete (the containers, and, if
   you tick it, the stack's folder too: the dialog lists
   what the folder holds first; a stack without containers can be deleted that way as well); an update keeps the
   previous state as a rollback point, and *Roll back…* returns the files, the image names and the containers to
@@ -80,7 +81,7 @@ write it.
   (`jc21/nginx-proxy-manager` instead of `docker.io/jc21/nginx-proxy-manager`) and a `${VARIABLE}` that has no value
   and no default. The env file's values and the `${VAR:-default}` forms are applied first.
 - **Activity**: what happened, newest first. Every change, written when it ends: deploy, update, start / stop /
-  delete, roll back, container, image, network, volume and secret changes, the automatic update, the backup; with
+  restart / delete, roll back, container, image, network, volume and secret changes, the automatic update, the backup; with
   its result (and error), how long it took and where it came from (*page*, *script*: the API token, *schedule*: the
   daily check). And what a watcher saw while no page may have been open (a look every minute): a restart loop
   starting and ending, an out-of-memory kill, memory near the limit (two looks in a row) starting and ending.

@@ -255,7 +255,7 @@ def remove_stack_folder(folder: Path) -> None:
 
 
 def stack_action(name: str, action: str, data: dict) -> dict:
-    """start, stop or delete the stack; delete needs {confirm: <name>} and, to remove the stack's folder too,
+    """start, stop, restart or delete the stack; delete needs {confirm: <name>} and, to remove the stack's folder too,
     {deleteFolder: true} (a stack without containers can only be deleted that way)."""
     folder, compose_file, env_file = find_module(name)
     if action == 'delete' and data.get('confirm') != name:
@@ -277,9 +277,12 @@ def stack_action(name: str, action: str, data: dict) -> dict:
 
 
 def restart(name: str, data: dict) -> dict:
-    """Restart one container of the stack, looked up here by name (an id from the browser is not trusted)."""
-    folder, compose_file, _ = find_module(name)
+    """Restart one container of the stack ({container}), looked up here by name (an id from the browser is not
+    trusted); without a container named, the whole stack (podman-compose restart)."""
     wanted = str(data.get('container') or '')
+    if not wanted:
+        return stack_action(name, 'restart', data)
+    folder, compose_file, _ = find_module(name)
     names = st.container_names_of(folder, compose_file)
     with operation('restart', f'{wanted} of {name}'):
         found = next((c for c in pa.containers() if st.cname(c) == wanted and st.belongs(c, name, names)), None)

@@ -123,8 +123,8 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
 
 
 def stack_action(folder: Path, compose_file: str, env_file: str | None, action: str, log=print) -> None:
-    """start, stop or delete (podman-compose down: the containers go, the folder and the host data stay)."""
-    if action not in ('start', 'stop', 'delete'):
+    """start, stop, restart or delete (podman-compose down: the containers go, the folder and the host data stay)."""
+    if action not in ('start', 'stop', 'restart', 'delete'):
         raise ValueError(f'unknown stack action {action}')
     st.run_compose(folder, compose_file, env_file, ['down' if action == 'delete' else action], log)
     if action == 'delete':

@@ -43,6 +43,7 @@ class Conflict(Exception):
 class Operation:
     """The change that holds DEPLOY_LOCK: what it is, since when, and (for a podman-compose command) its process."""
     TEXT = {'deploy': 'the deploy of {t}', 'stack-start': 'starting {t}', 'stack-stop': 'stopping {t}',
+            'stack-restart': 'restarting {t}',
             'stack-delete': 'deleting {t}', 'restart': 'restarting {t}', 'container': 'the container action "{t}"',
             'image-pull': 'pulling {t}', 'image-tag': 'tagging image {t}', 'image-remove': 'removing image {t}',
             'images-remove': 'removing {t}', 'images-prune': 'removing {t}', 'network': 'the change of {t}',
