@@ -341,5 +341,67 @@ check('moreItems: a running stack can be restarted whole, a stopped or protected
   page('STACKS = []');
 });
 
-console.log(failed ? `FAILED ${failed} of ${ran}` : `OK ${ran}`);
-process.exit(failed ? 1 : 0);
+// the power queue (start / stop / restart, one after the other): async, so these run last, in order
+async function checkAsync(name, fn) {
+  ran += 1;
+  try { await fn(); console.log(`ok   ${name}`); } catch (e) { failed += 1; console.log(`FAIL ${name}: ${e.message}`); }
+}
+(async () => {
+  await checkAsync('the power queue runs its changes one after the other and keeps one of each', async () => {
+    const sent = [];
+    let release;
+    page('load = () => {}; toast = () => {}');
+    sandbox.held = new Promise((r) => { release = r; });
+    sandbox.sent = sent;
+    page(`api = async (path) => { sent.push(path); if (sent.length === 1) await held; return {}; }`);
+    eq(page(`queuePower('a', 'restart')`), true);
+    eq(page(`queuePower('b', 'stop')`), true);
+    eq(page(`queuePower('b', 'stop')`), false, 'the same change twice');
+    eq(page(`queuePower('c', 'start')`), true);
+    eq(sent, ['/api/stacks/a/restart'], 'only the first is sent while it runs');
+    eq(page(`unqueuePower('c', 'start')`), true);
+    eq(page(`unqueuePower('a', 'restart')`), false, 'the running one cannot be taken out');
+    release();
+    await page('QUEUE_DONE');
+    eq(sent, ['/api/stacks/a/restart', '/api/stacks/b/stop']);
+    eq(page('POWER_Q.length'), 0);
+  });
+  await checkAsync('the power queue waits while another change holds the lock (409) and goes on after a failure', async () => {
+    const sent = [];
+    const toasts = [];
+    sandbox.sent = sent; sandbox.toasts = toasts;
+    sandbox.setTimeout = (f) => { f(); return 0; };
+    page('toast = (m, k) => toasts.push([m, k || "ok"])');
+    page(`api = async (path) => { sent.push(path);
+      if (sent.length === 1) { const e = new Error('Busy'); e.status = 409; throw e; }
+      if (path.includes('/x/')) { const e = new Error('no stack "x"'); e.status = 404; throw e; }
+      return {}; }`);
+    page(`queuePower('x', 'start'); queuePower('y', 'restart')`);
+    await page('QUEUE_DONE');
+    sandbox.setTimeout = () => 0;
+    eq(sent, ['/api/stacks/x/start', '/api/stacks/x/start', '/api/stacks/y/restart']);
+    eq(toasts.map((t) => t[1]), ['bad', 'ok']);
+  });
+  await checkAsync('a change queued while the queue waits after a 409 joins that run instead of starting a second', async () => {
+    const sent = [];
+    let wake;
+    sandbox.sent = sent;
+    sandbox.setTimeout = (f) => { wake = f; return 0; };
+    let release;
+    sandbox.held = new Promise((r) => { release = r; });
+    page(`toast = () => {}; api = async (path) => { sent.push(path);
+      if (sent.length === 1) { const e = new Error('Busy'); e.status = 409; throw e; } await held; return {}; }`);
+    page(`queuePower('p', 'stop')`);
+    await new Promise((r) => setImmediate(r));
+    page(`unqueuePower('p', 'stop'); queuePower('q', 'start')`);
+    wake();                                         // the waiting runner wakes while q's request is on its way
+    await new Promise((r) => setImmediate(r));
+    release();
+    await new Promise((r) => setImmediate(r));
+    await page('QUEUE_DONE');
+    sandbox.setTimeout = () => 0;
+    eq(sent, ['/api/stacks/p/stop', '/api/stacks/q/start']);
+  });
+  console.log(failed ? `FAILED ${failed} of ${ran}` : `OK ${ran}`);
+  process.exit(failed ? 1 : 0);
+})();

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- *Start*, *Stop* and *Restart all* (also *Restart stack…*) wait in a queue instead of failing with *Busy* when another
+  change runs: they run one after the other, the queue shows under the change bar and each item can be taken out.
+  The queue lives in the browser tab; closing the tab asks first and drops what has not started.
+
 ## 1.1.17
 
 - Images: an image kept for a stack's rollback point can be removed (alone or ticked with others) after a warning
