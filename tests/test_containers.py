@@ -34,6 +34,17 @@ class ContainersTest(Base):
         self.assertEqual(self.rows()['pair']['ports'], [{'host': '0.0.0.0', 'port': 8764, 'container': 8764, 'protocol': 'tcp'},
                                                         {'host': '0.0.0.0', 'port': 8765, 'container': 8765, 'protocol': 'tcp'}])
 
+    def test_host_network_is_marked(self):
+        # libpod's list shows no port and no network for network_mode: host: only the inspect says it
+        ha = self.mock.add_container('ha', project='web')
+        ha['MockNetworkMode'] = 'host'
+        rows = self.rows()
+        self.assertEqual((rows['ha']['hostNetwork'], rows['orphan']['hostNetwork'], rows['web']['hostNetwork']),
+                         (True, False, False))
+        self.mock.inspected.clear()
+        self.rows()
+        self.assertEqual(self.mock.inspected, [])   # once for each container, and never one that publishes a port
+
     def test_actions(self):
         self.ui.container_do({'name': 'web', 'action': 'stop'})
         self.assertEqual(self.mock.containers[0]['State'], 'exited')

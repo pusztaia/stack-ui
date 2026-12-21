@@ -44,6 +44,26 @@ def published_ports(c: dict) -> list[dict]:
             for p in pa.host_ports(c)]   # a range libpod merged (8764-8765) is spelled out
 
 
+_HOST_NET: dict[str, bool] = {}
+
+
+def host_network(c: dict) -> bool:
+    """Whether the container runs with network_mode: host (its ports are the host's own). libpod's list does not say
+    it, so only a container that publishes no port and joins no network is inspected, once for each container."""
+    if c.get('Ports') or set(c.get('Networks') or []) - {'host'}:
+        return False
+    cid = str(c.get('Id') or '')
+    if cid not in _HOST_NET:
+        try:
+            config = pa.inspect_container(cid).get('HostConfig') or {}
+        except pa.PodmanError:
+            return False
+        if len(_HOST_NET) > 500:
+            _HOST_NET.clear()
+        _HOST_NET[cid] = config.get('NetworkMode') == 'host'
+    return _HOST_NET[cid]
+
+
 def container_table() -> dict:
     """Every container: its stack (a module it belongs to, else its compose project), whether it is part of a
     stack module, whether it is protected, and its published ports."""
@@ -57,7 +77,7 @@ def container_table() -> dict:
         stack = owner or st.stack_label(c)
         rows.append({'name': st.cname(c), 'id': str(c.get('Id') or ''), 'state': c.get('State'),
                      'status': c.get('Status'), 'image': c.get('Image'), 'created': unix_time(c.get('Created')),
-                     'stack': stack, 'ports': published_ports(c), 'inStack': bool(owner) or stack in names,
+                     'stack': stack, 'ports': published_ports(c), 'hostNetwork': host_network(c), 'inStack': bool(owner) or stack in names,
                      'protected': is_protected(c, own_projects), 'restarts': hl.restarts(c), 'looping': hl.looping(c), 'oom': hl.oom_killed(c)})
     return {'containers': sorted(rows, key=lambda r: (r['stack'] or '~', r['name']))}
 

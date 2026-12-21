@@ -122,6 +122,12 @@ check('healthTag names the state in its title too', () => {
   eq(page(`healthTag('')`), '');
 });
 
+check('portLinks: the ports, else "host network" for network_mode: host, else a dash', () => {
+  eq(page(`portLinks({ports: [{host: '', port: 5353, protocol: 'udp'}], hostNetwork: false})`), '<span class="muted">5353/udp</span>');
+  if (!page(`portLinks({ports: [], hostNetwork: true})`).includes('>host network</span>')) throw new Error('host');
+  eq(page(`portLinks({ports: [], hostNetwork: false})`), '<span class="muted small">—</span>');
+});
+
 check('restartTag: nothing, a count, a loop, out of memory', () => {
   eq(page(`restartTag({ restarts: 0 })`), '');
   const count = page(`restartTag({ restarts: 2, looping: false })`);

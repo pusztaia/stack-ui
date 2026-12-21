@@ -1933,7 +1933,9 @@ const CFILTERS = [['all', 'All', () => true], ['running', 'Running', (c) => c.st
 function portLinks(c) {
   return c.ports.map((p) => (p.protocol === 'tcp'
     ? `<a href="${esc(portUrl(p))}" target="_blank" rel="noopener">${p.port}</a>`
-    : `<span class="muted">${p.port}/${esc(p.protocol)}</span>`)).join('') || '<span class="muted small">—</span>';
+    : `<span class="muted">${p.port}/${esc(p.protocol)}</span>`)).join('')
+    || (c.hostNetwork ? '<span class="muted small" title="network_mode: host: it listens on the host\'s own ports, which Podman does not list">host network</span>'
+      : '<span class="muted small">—</span>');
 }
 async function viewContainers() {
   $('view').innerHTML = `

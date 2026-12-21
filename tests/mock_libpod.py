@@ -106,6 +106,7 @@ def route(mock: MockPodman, h, method: str, seg: list[str], q: dict, body: bytes
                                            'ExitCode': c.get('ExitCode', 0)},
                                  'Config': {'Env': c.get('MockEnv', []), 'Labels': c['Labels'],
                                             'CreateCommand': c.get('MockCreate', []), 'Cmd': c.get('MockCmd', [])},
+                                 'HostConfig': {'NetworkMode': c.get('MockNetworkMode', 'bridge')},
                                  'Args': c.get('MockCmd', [])})
     if seg == ['images', 'pull'] and method == 'POST':
         ref = q.get('reference', '')

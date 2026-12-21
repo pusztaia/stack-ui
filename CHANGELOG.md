@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Containers: a container with `network_mode: host` (Home Assistant, NetAlertX) says *host network* in the ports
+  column instead of a dash. Podman's list shows no port for it; only a container that publishes no port and joins no
+  network is inspected, once.
+
 ## 1.1.15
 
 - A podman-compose command that had to be killed (it ignored the stop at its time limit or on *Cancel*) is reaped
