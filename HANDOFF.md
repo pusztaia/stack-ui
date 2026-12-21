@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2026-12-21)
+# Handoff: Stack UI (2026-12-21, after 1.1.19)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,16 +6,16 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.18** (tag `v1.1.18`, image on ghcr.io, GitHub release marked Latest). Nothing
+- Latest release: **1.1.19** (tag `v1.1.19`, image on ghcr.io, GitHub release marked Latest). Nothing
   unreleased; `CHANGELOG.md` has no `## Unreleased`. Only `main` exists on GitHub; no open PR or issue.
-- The next release would be **1.1.19** (`python tools/bump.py 1.1.19`, whole suite on Windows and Linux, then
-  commit, push, tag, push the tag: each on the owner's word). After 1.1.20 comes 1.2.0.
+- The next release would be **1.1.20** (`python tools/bump.py 1.1.20`, whole suite on Windows and Linux, then
+  commit, push, tag, push the tag: each on the owner's word); the one after it is **1.2.0**.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 722 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
+- Last runs: 733 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
 - CI since `b8fef50`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
-  `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.18.
+  `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.19.
 
-## Released 1.1.4 – 1.1.18 (for context)
+## Released 1.1.4 – 1.1.19 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
@@ -65,7 +65,21 @@ never committed); this file only says where the work stands.
   runner only (`QUEUE_RUNS`), `beforeunload` asks while something waits. The server keeps its one change lock (the
   owner asked whether changes could run side by side: advised against, a per-stack lock would touch shared images,
   the change bar, Cancel and Activity). `api()` errors carry `status`. Tests: the async checks at the end of
-  `page_logic.js`. A single container's *Restart* and *Update* are not queued.
+  `page_logic.js`. A single container's *Restart* and *Update* are not queued. (Replaced by 1.1.19.)
+- 1.1.19: the start / stop / restart queue is on the server (`stack_ui/power_queue.py`): one worker thread, each
+  item takes the one change lock through `stackops.stack_action` (a `Conflict` puts it back to waiting, with the
+  reason in `busy`, asked again every `RETRY` 2 s); items `waiting` / `running` / `done` / `failed` / `cancelled`
+  stay until *Clear finished*. Routes `POST /api/queue` (`{action, stacks}`; every name checked first, protected
+  refused), `queue/cancel` (`{id}` or `{all: true}`), `queue/clear`; `GET /api/operation` carries `queue`. Cancelling
+  the running item waits (up to 5 s, `_stop`) for its change to take the lock, then cancels that change by its
+  `since/kind/target`: before, a cancel in that moment was lost (a test failed now and then on Linux). The page:
+  `queueHtml` / `renderQueue` into `#queuebar` (one delegated click listener: the list is rebuilt every second
+  while active, `QUEUE_TIMER`), the running item's podman-compose last line from `OPERATION.progress`
+  (`lifecycle.stack_action` now sets it), *Take out* / *Cancel* / *Cancel all* / *Clear finished*; the Stacks
+  selection bar has *Start*, *Stop*, *Restart* (`confirmPower` takes one name or a list). The server side was
+  started by another session ("Home Assistant átnézés") in this folder and finished here; that session reverted
+  its copy and is idle. Tests: `tests/test_power_queue.py`, `page_logic.js` (queueHtml, the selection bar),
+  `test_page_escape` (the queue's error and busy text), `test_operations` (the answer's shape).
 
 ## Open, nothing started
 
