@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.18
 
 - *Start*, *Stop* and *Restart all* (also *Restart stack…*) wait in a queue instead of failing with *Busy* when another
   change runs: they run one after the other, the queue shows under the change bar and each item can be taken out.
