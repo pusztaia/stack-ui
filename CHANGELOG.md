@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.17
 
 - Images: an image kept for a stack's rollback point can be removed (alone or ticked with others) after a warning
   that names the stacks that can no longer be rolled back; *Select all* still leaves those images out. The stack's
