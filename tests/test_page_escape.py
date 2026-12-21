@@ -104,6 +104,10 @@ class PageEscapeTest(Base):
         # the running change's bar; not cancellable: the stub DOM "has" a Cancel button, so a cancellable one only
         # updates the bar's text (textContent) instead of building it
         self.patch(ui.core, 'CURRENT', ui.core.Operation('deploy', bad))
+        # the queue under the bar (/api/operation): Podman's error and the busy text are not the page's own
+        self.patch(ui.power_queue, 'ITEMS', [
+            {'id': 1, 'stack': bad, 'action': 'stop', 'state': 'failed', 'error': bad, 'busy': '', 'started': 1, 'ended': 2, 'cancel': False},
+            {'id': 2, 'stack': 'web', 'action': 'start', 'state': 'waiting', 'error': '', 'busy': bad, 'started': None, 'ended': None, 'cancel': False}])
         self.check([('settings', True), ('stacks', True), ('stacks/web', True)])
 
     def test_the_services_of_an_update_are_escaped(self):

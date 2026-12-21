@@ -43,6 +43,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from . import core, auth, stackfiles, registry, usage, image_ops, podman_objects, stackops, autoupdate
+from . import power_queue
 from . import backups
 from . import podman_api as pa
 from . import activity
@@ -180,7 +181,8 @@ def history_route(args, data, query):
 
 
 def operation_route(args, data, query):
-    return {'operation': current_operation(), 'alerts': schedule.alerts(), 'scheduleRunning': schedule.RUN_LOCK.locked()}
+    return {'operation': current_operation(), 'alerts': schedule.alerts(), 'scheduleRunning': schedule.RUN_LOCK.locked(),
+            'queue': power_queue.view()}
 
 
 # The functions are looked up when a request comes (a lambda, not the function itself): a test, or a later
@@ -190,6 +192,10 @@ ROUTES = [
     route('POST', 'settings/token', lambda a, d, q: api_token(d), page_only=True),
     route('GET', 'operation', lambda a, d, q: operation_route(a, d, q)),
     route('POST', 'operation/cancel', lambda a, d, q: cancel_operation(d)),
+    # start / stop / restart of several stacks, one after the other (power_queue)
+    route('POST', 'queue', lambda a, d, q: power_queue.add(d)),
+    route('POST', 'queue/cancel', lambda a, d, q: power_queue.cancel(d)),
+    route('POST', 'queue/clear', lambda a, d, q: power_queue.clear()),
     route('GET', 'links', lambda a, d, q: links.view(), page_only=True),
     route('POST', 'links', lambda a, d, q: links.save(d), page_only=True),
     route('GET', 'schedule', lambda a, d, q: schedule_view(), page_only=True),

@@ -21,7 +21,7 @@ write it.
   previous state as a rollback point, and *Roll back…* returns the files, the image names and the containers to
   it (no download; volumes and host data are not touched);
   compare a stack with what was deployed last (the files of the last deploy are kept in the page's data folder,
-  not in the stack's folder, which a container may mount and write); upload a new stack (its compose file, env file and other files chosen separately); update several stacks at once. One change runs at a time: a bar on every page shows it; *Start*, *Stop* and *Restart all* asked for meanwhile wait in the page's queue (under the bar, each can be taken out) and run one after the other while the tab stays open
+  not in the stack's folder, which a container may mount and write); upload a new stack (its compose file, env file and other files chosen separately); update several stacks at once. One change runs at a time: a bar on every page shows it; *Start*, *Stop* and *Restart all*, of one stack or of the ticked ones, go into a queue the server runs one after the other (under the bar: what runs and its last line, what waits and why, what ended; a waiting one can be taken out, the running one cancelled; every tab sees the same queue, `POST /api/queue`)
   and, for a `podman-compose` command, offers *Cancel* (the command and what it started are stopped; the containers
   it already created stay); another change meanwhile is refused with a message that names the running one. The bar,
   and the dialog of an *Update*, *Create*, *Roll back* or *Pull*, shows how far it is: pulling images (how many of how

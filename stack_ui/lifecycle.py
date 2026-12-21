@@ -126,7 +126,11 @@ def stack_action(folder: Path, compose_file: str, env_file: str | None, action: 
     """start, stop, restart or delete (podman-compose down: the containers go, the folder and the host data stay)."""
     if action not in ('start', 'stop', 'restart', 'delete'):
         raise ValueError(f'unknown stack action {action}')
-    st.run_compose(folder, compose_file, env_file, ['down' if action == 'delete' else action], log)
+    op = getattr(st.RUNNING, 'op', None)    # run_compose reads the lines in its own thread: name the change here
+    step = {'start': 'Starting', 'stop': 'Stopping', 'restart': 'Restarting', 'delete': 'Removing the containers'}[action]
+    st.set_progress(step, op=op)
+    st.run_compose(folder, compose_file, env_file, ['down' if action == 'delete' else action], log,
+                   on_line=lambda line: st.set_progress(step, line, op=op))
     if action == 'delete':
         st.drop_record(folder)
         rollback.discard(folder)

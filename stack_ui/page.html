@@ -223,8 +223,12 @@
   .opbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 9px 14px; border-radius: var(--r);
            margin-bottom: 14px; background: var(--warn-soft); color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); font: var(--fs-base) var(--mono); }
   .opbar button { margin-left: auto; }
-  .queue { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -6px 0 14px; }
-  .queue .tag button { margin-left: 4px; padding: 0 4px; min-height: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  .queue { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin: 0 0 14px; background: var(--panel); }
+  .queue .q-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .queue .q-head button:first-of-type { margin-left: auto; }
+  .queue li { display: grid; grid-template-columns: minmax(120px, max-content) max-content 1fr max-content; gap: 10px; align-items: center; padding: 4px 0; }
+  .queue .q-note { overflow-wrap: anywhere; min-width: 0; }
+  @media (max-width: 600px) { .queue li { grid-template-columns: 1fr max-content; } .queue .q-note { grid-column: 1 / -1; } }
   .opbar .op-progress { flex: 1 1 220px; min-width: 0; }
   .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
   .progress > div { height: 100%; background: var(--accent); transition: width .4s; }
@@ -698,12 +702,13 @@ async function pollOperation() {
   if (document.hidden) return;
   try {
     const r = await api('/api/operation');
-    OPERATION = r.operation; ALERTS = r.alerts || [];
+    OPERATION = r.operation; ALERTS = r.alerts || []; QUEUE = r.queue?.items || [];
     const was = SCHEDULE_RUNNING;
     SCHEDULE_RUNNING = !!r.scheduleRunning;
     if (was && !SCHEDULE_RUNNING) { load(); if (ROUTE.view === 'settings') loadSchedule(); }   // a run ended: new data
   } catch { OPERATION = null; }
   renderOperation();
+  renderQueue();
   renderAlerts();
 }
 function showCancelOperation() {
@@ -1094,6 +1099,7 @@ function renderTable() {
   $('selbar').innerHTML = k ? `<div class="selbar" role="region" aria-label="Selection"><span><b>${k}</b> selected</span>
       <button data-act="sel-clear">Clear</button>
       <button data-act="sel-auto-on">Auto-update on</button><button data-act="sel-auto-off">Auto-update off</button>
+      <button data-act="sel-start">Start</button><button data-act="sel-stop">Stop</button><button data-act="sel-restart">${icon('refresh')}<span>Restart</span></button>
       <button class="primary" data-act="sel-update">${icon('update')}<span>Update ${k === 1 ? 'it' : `these ${k}`}</span></button></div>` : '';
 }
 
@@ -1132,6 +1138,7 @@ function act(a, name, btn) {
   if (a === 'more') return !$('menu').hidden && $('menu').dataset.for === btn.dataset.name ? closeMenu() : openMenu(btn, moreItems(name));
   if (a === 'sel-clear') { SELECTED.clear(); return renderTable(); }
   if (a === 'sel-update') return updateSelected([...SELECTED]);
+  if (a === 'sel-start' || a === 'sel-stop' || a === 'sel-restart') return confirmPower([...SELECTED], a.slice(4));
   if (a === 'sel-auto-on' || a === 'sel-auto-off') return autoSelected([...SELECTED], a === 'sel-auto-on');
   if (a === 'restart') return confirmRestart(name, btn.dataset.container);
   if (a === 'logs') return go(`#/logs/${enc(btn.dataset.container)}`);
@@ -1466,71 +1473,82 @@ const POWER = {
   label: { stop: 'Stop', start: 'Start', restart: 'Restart' },
   done: { stop: 'Stopped', start: 'Started', restart: 'Restarted' },
 };
-function confirmPower(name, action) {
+// names: one stack or several (the selection); they go into the server's queue (power_queue.py), which runs them one
+// after the other and is shown under the change bar
+function confirmPower(names, action) {
+  const list = Array.isArray(names) ? names : [names];
   const label = POWER.label[action];
-  const text = {
-    stop: `Stops every container of <b>${esc(name)}</b>. They stay, and <i>Start</i> brings them back.`,
-    start: `Starts the containers of <b>${esc(name)}</b> again.`,
-    restart: `Stops every container of <b>${esc(name)}</b> and starts them again (the same containers: nothing is pulled or recreated).`,
-  }[action];
-  const waits = POWER_Q.length || OPERATION;
-  openDialog(`${label} ${name}`, `<p>${text}</p>${waits ? '<p class="muted">Another change runs: this one waits in the queue and starts after it.</p>' : ''}`,
-    `<button data-close>Cancel</button><button class="primary" id="do-power">${waits ? `Queue ${label.toLowerCase()}` : label}</button>`);
-  $('do-power').addEventListener('click', () => {
-    closeDialog();
-    if (!queuePower(name, action)) toast(`${label} ${name} is already in the queue`);
-    else if (waits) toast(`${label} ${name}: queued`);
+  const one = list.length === 1 ? list[0] : '';
+  const text = one ? {
+    stop: `Stops every container of <b>${esc(one)}</b>. They stay, and <i>Start</i> brings them back.`,
+    start: `Starts the containers of <b>${esc(one)}</b> again.`,
+    restart: `Stops every container of <b>${esc(one)}</b> and starts them again (the same containers: nothing is pulled or recreated).`,
+  }[action] : `${label}s these stacks one after the other; each can be cancelled in the queue under the change bar.
+    <ul class="plain">${list.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
+  const waits = OPERATION || QUEUE.some((i) => QUEUE_ACTIVE.includes(i.state));
+  openDialog(one ? `${label} ${one}` : `${label} ${plural(list.length, 'stack')}`,
+    `<p>${text}</p>${waits ? '<p class="muted">Another change runs: this waits in the queue and starts after it.</p>' : ''}<div id="dlg-err"></div>`,
+    `<button data-close>Cancel</button><button class="primary" id="do-power">${one ? label : `${label} ${plural(list.length, 'stack')}`}</button>`);
+  $('do-power').addEventListener('click', async () => {
+    $('do-power').disabled = true;
+    try {
+      QUEUE = (await api('/api/queue', { method: 'POST', body: JSON.stringify({ action, stacks: list }) })).items;
+      closeDialog();
+      if (!one) SELECTED.clear();
+      renderQueue(); pollOperation();
+    } catch (e) { $('dlg-err').innerHTML = errBox(e.message); $('do-power').disabled = false; }
   });
 }
 
-// ---- start / stop / restart wait in this page's queue and are sent one after the other (the server runs one change
-// at a time and answers 409 to a second); the queue lives in this tab: closing it drops what has not started ----
-let POWER_Q = [];
-let QUEUE_NOW = null;          // the item whose request is on its way
-let QUEUE_DONE = Promise.resolve();
-let QUEUE_RUNS = false;       // one runner at a time, also while it waits after a 409
-const queueWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-function queuePower(name, action) {
-  if (POWER_Q.some((q) => q.name === name && q.action === action)) return false;
-  POWER_Q.push({ name, action });
-  if (!QUEUE_RUNS) QUEUE_DONE = runQueue();
-  renderQueue();
-  return true;
-}
-function unqueuePower(name, action) {
-  const q = POWER_Q.find((x) => x.name === name && x.action === action);
-  if (!q || q === QUEUE_NOW) return false;
-  POWER_Q = POWER_Q.filter((x) => x !== q);
-  renderQueue();
-  return true;
-}
-async function runQueue() {
-  QUEUE_RUNS = true;
-  try { while (POWER_Q.length) {
-    const q = POWER_Q[0];
-    QUEUE_NOW = q;
-    renderQueue();
-    try {
-      await api(`/api/stacks/${enc(q.name)}/${q.action}`, { method: 'POST', body: '{}' });
-      toast(`${POWER.done[q.action]} ${q.name}`);
-    } catch (e) {
-      if (e.status === 409) { QUEUE_NOW = null; renderQueue(); await queueWait(2000); continue; }   // another change runs: ask again
-      toast(`${POWER.label[q.action]} ${q.name} failed: ${e.message}`, 'bad');
-    }
-    POWER_Q = POWER_Q.filter((x) => x !== q);
-    QUEUE_NOW = null;
-    renderQueue();
-    load();
-  } } finally { QUEUE_RUNS = false; }
+// ---- the queue of start / stop / restart (power_queue.py): what runs and where it is, what waits, what ended ----
+let QUEUE = [];
+let QUEUE_TIMER = null;
+let QUEUE_ENDED = 0;
+const QUEUE_ACTIVE = ['waiting', 'running'];
+const QUEUE_TAG = { running: ['t-warn', 'Running'], waiting: ['t-idle', 'Waiting'], done: ['t-ok', 'Done'],
+  failed: ['t-bad', 'Failed'], cancelled: ['t-idle', 'Cancelled'] };
+function queueHtml(items, op) {
+  if (!items.length) return '';
+  const left = items.filter((i) => i.state === 'waiting').length;
+  const active = items.some((i) => QUEUE_ACTIVE.includes(i.state));
+  const ended = items.some((i) => !QUEUE_ACTIVE.includes(i.state));
+  const row = (i) => {
+    const [cls, word] = QUEUE_TAG[i.state] || ['t-idle', i.state];
+    const p = i.state === 'running' && op && op.kind === `stack-${i.action}` && op.target === i.stack ? op.progress : null;
+    const note = i.state === 'running' ? (p ? `${esc(p.step)}${p.detail ? ` – ${esc(p.detail)}` : ''}` : '')
+      : i.state === 'waiting' ? esc(i.busy) : i.state === 'failed' ? esc(i.error) : '';
+    const btn = i.state === 'running' ? `<button class="small" data-qcancel="${i.id}">Cancel</button>`
+      : i.state === 'waiting' ? `<button class="small" data-qcancel="${i.id}" aria-label="Take ${POWER.label[i.action].toLowerCase()} ${esc(i.stack)} out of the queue">Take out</button>` : '';
+    return `<li class="q-${esc(i.state)}"><span class="q-what">${POWER.label[i.action] || esc(i.action)} ${esc(i.stack)}</span>
+      <span class="tag ${cls}">${word}${i.seconds != null ? ` ${i.seconds} s` : ''}</span>
+      <span class="q-note small muted">${note}</span><span class="q-act">${btn}</span></li>`;
+  };
+  return `<div class="queue" role="region" aria-label="Queue"><div class="q-head"><b>Queue</b><span class="small muted">${left} left</span>
+    ${active ? '<button class="small" data-qall>Cancel all</button>' : ''}${ended ? '<button class="small" data-qclear>Clear finished</button>' : ''}</div>
+    <ul class="plain">${items.map(row).join('')}</ul></div>`;
 }
 function renderQueue() {
-  const bar = $('queuebar');
-  const waiting = POWER_Q.filter((q) => q !== QUEUE_NOW);
-  bar.innerHTML = waiting.length ? `<div class="queue" role="status"><span class="small muted">Queued:</span>${waiting.map((q) =>
-    `<span class="tag t-idle">${POWER.label[q.action]} ${esc(q.name)}<button data-unq="${esc(q.name)}" data-unq-action="${q.action}" aria-label="Take ${POWER.label[q.action].toLowerCase()} ${esc(q.name)} out of the queue" title="Take out of the queue">×</button></span>`).join('')}</div>` : '';
-  bar.querySelectorAll('[data-unq]').forEach((b) => b.addEventListener('click', () => unqueuePower(b.dataset.unq, b.dataset.unqAction)));
+  const html = queueHtml(QUEUE, OPERATION);
+  if ($('queuebar').dataset.html !== html) { $('queuebar').dataset.html = html; $('queuebar').innerHTML = html; }
+  const active = QUEUE.some((i) => QUEUE_ACTIVE.includes(i.state));
+  if (active && !QUEUE_TIMER) QUEUE_TIMER = setInterval(pollOperation, 1000);      // while it runs: where it is, every second
+  if (!active && QUEUE_TIMER) { clearInterval(QUEUE_TIMER); QUEUE_TIMER = null; }
+  const ended = QUEUE.filter((i) => !QUEUE_ACTIVE.includes(i.state)).length;
+  if (ended > QUEUE_ENDED) load();                                                  // a stack changed: its state
+  QUEUE_ENDED = ended;
 }
-window.addEventListener('beforeunload', (ev) => { if (POWER_Q.some((q) => q !== QUEUE_NOW)) ev.preventDefault(); });   // a queued change would be lost
+async function queueCall(path, body) {
+  try { QUEUE = (await api(path, { method: 'POST', body: JSON.stringify(body) })).items; renderQueue(); }
+  catch (e) { toast(e.message, 'bad'); }
+  pollOperation();
+}
+$('queuebar').addEventListener('click', (ev) => {      // one listener: the list is rebuilt every second while it runs
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.qcancel) queueCall('/api/queue/cancel', { id: Number(b.dataset.qcancel) });
+  else if (b.hasAttribute('data-qall')) queueCall('/api/queue/cancel', { all: true });
+  else if (b.hasAttribute('data-qclear')) queueCall('/api/queue/clear', {});
+});
 
 function confirmRestart(name, container) {
   openDialog(`Restart ${container}`,

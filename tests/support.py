@@ -42,7 +42,7 @@ def make_stack(base: Path, name: str, compose: str, env: str | None = 'TZ=Europe
 
 
 SERVER_PARTS = ('core', 'links', 'backups', 'auth', 'stackfiles', 'registry', 'usage', 'image_ops', 'podman_objects', 'stackops',
-                'autoupdate', 'server')
+                'power_queue', 'autoupdate', 'server')
 
 
 def fresh_server():

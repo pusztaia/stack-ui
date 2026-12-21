@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The start / stop / restart queue moved to the server: every tab (and one opened again) sees the same queue, and it
+  runs on when the tab is closed. Under the change bar it shows what runs (with podman-compose's last line and how
+  long), what waits (and for which change) and what ended (done, failed with the reason, cancelled). A waiting item
+  can be taken out, the running one cancelled (its podman-compose command is stopped and the queue goes on);
+  *Cancel all* and *Clear finished*. The Stacks list's selection bar can start, stop and restart the ticked
+  stacks. API: `POST /api/queue` (`{action, stacks}`), `/api/queue/cancel` (`{id}` or `{all: true}`),
+  `/api/queue/clear`; `GET /api/operation` carries `queue`.
+- A stack's start, stop, restart and delete say podman-compose's last line as their progress.
+
 ## 1.1.18
 
 - *Start*, *Stop* and *Restart all* (also *Restart stack…*) wait in a queue instead of failing with *Busy* when another
