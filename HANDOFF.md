@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2026-12-19)
+# Handoff: Stack UI (2026-12-21)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,17 +6,16 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.15** (tag `v1.1.15`, image on ghcr.io, GitHub release marked Latest). Nothing
+- Latest release: **1.1.18** (tag `v1.1.18`, image on ghcr.io, GitHub release marked Latest). Nothing
   unreleased; `CHANGELOG.md` has no `## Unreleased`. Only `main` exists on GitHub; no open PR or issue.
-- The next release would be **1.1.16** (`python tools/bump.py 1.1.16`, whole suite on Windows and Linux, then
+- The next release would be **1.1.19** (`python tools/bump.py 1.1.19`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word). After 1.1.20 comes 1.2.0.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 718 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
+- Last runs: 722 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
 - CI since `b8fef50`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
-  `release.yml` (it calls `test.yml`). A release now shows two runs (main's test, the release), not three: not yet
-  seen, the next tag shows it.
+  `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.18.
 
-## Released 1.1.4 – 1.1.15 (for context)
+## Released 1.1.4 – 1.1.18 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
@@ -53,6 +52,20 @@ never committed); this file only says where the work stands.
 - 1.1.15: `stacks.kill_tree` waits (up to 1 s) for the leader after SIGKILL: before, a killed podman-compose stayed a
   zombie until the next Popen, and `test_run_compose`'s grace test failed on CI now and then. Deterministic test:
   `test_a_command_killed_after_the_grace_is_reaped_at_once` (POSIX only).
+- 1.1.16: Containers: a `network_mode: host` container says *host network* in the ports column.
+- 1.1.17: an image kept for a rollback point can be removed (Images: its own checkbox and *Remove (kept for
+  rollback)…*, a warning naming the stacks that lose their rollback; *Select all* still leaves it out). The point
+  stays; `overview` gives `rollbackBlocked` (one `pa.images()` call, only when some point exists) and the stack's
+  page shows *Rollback not possible*; *Roll back…* already named the missing image and offers no *Roll back*. API:
+  `POST /api/images/delete` refuses such an image unless `dropRollback: true`; the answer has `rollbackLost`.
+  Tests: `test_rollback_server`, `test_page`, `test_images` (the single form's answer shape).
+- 1.1.18: *Start*, *Stop*, *Restart all* / *Restart stack…* go through a queue in the page (`POWER_Q`,
+  `queuePower`, `unqueuePower`, `runQueue`, `renderQueue` into `#queuebar` under the change bar) instead of failing
+  with *Busy*: one after the other, a 409 is asked again every 2 s, a failure is a toast and the queue goes on, one
+  runner only (`QUEUE_RUNS`), `beforeunload` asks while something waits. The server keeps its one change lock (the
+  owner asked whether changes could run side by side: advised against, a per-stack lock would touch shared images,
+  the change bar, Cancel and Activity). `api()` errors carry `status`. Tests: the async checks at the end of
+  `page_logic.js`. A single container's *Restart* and *Update* are not queued.
 
 ## Open, nothing started
 
@@ -67,6 +80,13 @@ never committed); this file only says where the work stands.
   2) a compose label `stack-ui.icon: <path>` read by Stack UI (new code; the value is untrusted stack data: validate).
   Homestock and portfolio may still show letters. The Asus router is https with its own certificate: the browser
   refuses its images.
+- **The Pi's SD card** (2026-12-21): 29 GB, 4.8 GB free (83 %); `/var/lib` 16 GB, Podman images 14.8 GB (82 images,
+  15 in use, ~6 GB reclaimable), journal 2.7 GB; the SSD has 141 GB free. Commands given to the owner, not known
+  to be run: `journalctl --vacuum-size=200M`, the Images view's cleanup (not `podman image prune -a`: it removes the
+  rollback points' images). Asked whether the kept images could be archived to the SSD: two ways offered, A) Stack
+  UI saves a replaced point's images as tar files into a set folder and loads them back on roll back (new code;
+  the archive holds whole images, the SD card frees only their own layers), B) move Podman's storage (`graphroot`)
+  to the SSD (no code; recommended). The owner has not chosen.
 - Ideas raised, not asked for: a "N hidden" hint outside *Edit*; the stack heading as a link to the stack; a tag on
   a restarting or unhealthy container's link; moving added links up and down.
 - Not checked on a real device: touch sizes, the tablet layout, the screen-reader words.
