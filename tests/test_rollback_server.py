@@ -146,6 +146,29 @@ class ServerRollbackTest(RollbackBase):
         self.ui.discard_rollback('web')
         self.assertEqual(self.ui.image_remove({'id': 'old1'})['removed'], 'old1')
 
+    def test_an_image_kept_for_a_rollback_is_removed_when_asked_and_the_rollback_says_it_is_not_possible(self):
+        def row():
+            return next(r for r in self.ui.overview()['stacks'] if r['name'] == 'web')
+        self.update_to_v2()
+        self.assertFalse(row()['rollbackBlocked'])
+        out = self.ui.image_remove({'id': 'old1', 'dropRollback': True})
+        self.assertEqual((out['removed'], out['rollbackLost']), ('old1', ['web']))
+        self.assertNotIn('old1', self.tags())
+        self.assertTrue(row()['rollback'])                                      # the point stays, it says why it cannot be used
+        self.assertTrue(row()['rollbackBlocked'])
+        self.assertIn('no longer on this host', ' '.join(self.ui.rollback_view('web')['problems']))
+        r = self.ui.run_rollback('web')
+        self.assertFalse(r['ok'])
+        self.assertEqual(self.compose_text(), V2)
+
+    def test_several_images_kept_for_a_rollback_are_removed_through_the_route_when_asked(self):
+        self.update_to_v2()
+        status, body = self.call('POST', '/api/images/delete', {'ids': ['old1']})
+        self.assertEqual((status, body['removed']), (200, []))                  # not asked: still kept
+        status, body = self.call('POST', '/api/images/delete', {'ids': ['old1'], 'dropRollback': True})
+        self.assertEqual((status, body['removed'], body['rollbackLost'], body['errors']), (200, ['old1'], ['web'], []))
+        self.assertNotIn('old1', self.tags())
+
     def test_a_point_file_that_fails_the_checks_of_a_save_stops_the_roll_back(self):
         self.update_to_v2()
         (self.pdir / 'files' / 'compose.yaml').write_text('not: [valid', encoding='utf-8')

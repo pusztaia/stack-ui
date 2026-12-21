@@ -75,7 +75,7 @@ class ImagesTest(Base):
     def test_the_single_form_is_unchanged(self):
         self.add_free_images()
         r = self.ui.image_remove({'id': 'free2'})
-        self.assertEqual(r, {'removed': 'free2', 'freed': 20})
+        self.assertEqual(r, {'removed': 'free2', 'freed': 20, 'rollbackLost': []})
 
     def test_updates_compare_digests(self):
         self.patch(self.ui.registry, 'check_ref', lambda ref, local, platform: (('sha256:bbb',), ''))

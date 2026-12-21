@@ -20,8 +20,17 @@ def overview() -> dict:
     containers = snap['containers'] or []
     own = self_projects()
     rows = []
-    for folder, compose_file, env_file in st.discover():
+    found = st.discover()
+    points = {folder: rollback.load_record(folder) for folder, _, _ in found}
+    have = None
+    if any(points.values()) and snap['containers'] is not None:
+        try:
+            have = {rollback.short_id(i.get('Id')) for i in pa.images()}
+        except pa.PodmanError:
+            pass
+    for folder, compose_file, env_file in found:
         name = folder.name
+        point = points[folder]
         names = st.container_names_of(folder, compose_file)
         mine = [c for c in containers if st.belongs(c, name, names)]
         stack = None
@@ -29,7 +38,9 @@ def overview() -> dict:
             running = any(c.get('State') == 'running' for c in st.project_containers(name, containers))
             stack = {'status': 1 if running else 2}
         rows.append({'name': name, 'compose': compose_file, 'env': env_file, 'stack': stack,
-                     'rollback': rollback.exists(folder),
+                     'rollback': point is not None,
+                     'rollbackBlocked': bool(point and have is not None
+                                             and any(i.get('id') not in have for i in point.get('images', []))),
                      'auto': schedule.is_auto(name), 'autoNote': schedule.note(name),
                      'protected': name in core.PROTECTED or name in own,
                      'containers': [{'name': st.cname(c), 'state': c.get('State'), 'status': c.get('Status'),

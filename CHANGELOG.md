@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Images: an image kept for a stack's rollback point can be removed (alone or ticked with others) after a warning
+  that names the stacks that can no longer be rolled back; *Select all* still leaves those images out. The stack's
+  page then says *Rollback not possible*, and *Roll back…* names the missing image. The API refuses such an image
+  unless the call says `dropRollback: true`.
+
 ## 1.1.16
 
 - Containers: a container with `network_mode: host` (Home Assistant, NetAlertX) says *host network* in the ports

@@ -1168,7 +1168,7 @@ function renderDetailHead() {
   const n = esc(s.name);
   $('detail-head').innerHTML = `
     <div class="title-row"><span class="state big s-${state}">${icon('stacks')}</span>
-      <div><h1>${n}</h1><p class="sub">${STATE_LABEL[state]}</p></div></div>
+      <div><h1>${n}</h1><p class="sub">${STATE_LABEL[state]}${s.rollbackBlocked ? ' · <span class="tag t-warn" title="An image the rollback point needs is no longer on this host: the stack can no longer be rolled back. Roll back… says which.">Rollback not possible</span>' : ''}</p></div></div>
     <div class="head-actions">
       ${s.protected ? '<span class="tag t-idle">Protected: not stopped, updated or deleted from here</span>' : `${st ? `<button data-act="${st.status === 1 ? 'stop' : 'start'}" data-name="${n}">${icon(st.status === 1 ? 'stop' : 'play', 'fill')}<span>${st.status === 1 ? 'Stop' : 'Start'}</span></button>` : ''}
       ${st?.status === 1 ? `<button data-act="restart-stack" data-name="${n}" title="Restart every container of the stack">${icon('refresh')}<span>Restart all</span></button>` : ''}
@@ -2396,8 +2396,8 @@ async function loadImages() {
 function renderImages() {
   if (ROUTE.view !== 'images' || !IMAGES || !$('img-body')) return;
   $('img-pull').hidden = !INFO.podman;
-  const deletable = IMAGES.images.filter((i) => !i.usedBy.length && !i.keptFor.length);
-  for (const id of [...IMG_SEL]) if (!deletable.some((i) => i.id === id)) IMG_SEL.delete(id);
+  const deletable = IMAGES.images.filter((i) => !i.usedBy.length && !i.keptFor.length);   // what "select all" picks
+  for (const id of [...IMG_SEL]) if (!IMAGES.images.some((i) => i.id === id && !i.usedBy.length)) IMG_SEL.delete(id);
   const untagged = IMAGES.images.filter((i) => i.removable);
   $('img-untagged').disabled = !INFO.podman || !untagged.length || untagged.every((i) => IMG_SEL.has(i.id));
   const all = INFO.podman && deletable.length && deletable.every((i) => IMG_SEL.has(i.id));
@@ -2412,10 +2412,10 @@ function renderImages() {
       : upd.status === 'local' ? '<span class="tag t-idle">Built here</span>' : `<span class="tag t-idle" title="${esc(upd.message)}">Check failed</span>`;
     const used = img.usedBy.length
       ? img.usedBy.map((u) => (modules.has(u) ? `<a href="#/stacks/${enc(u)}/summary">${esc(u)}</a>` : esc(u))).join(', ')
-      : img.keptFor.length ? `<span class="tag t-warn" title="Kept for the rollback of ${esc(img.keptFor.join(', '))}: roll back needs this image. Discard the rollback point on the stack's page to free it.">Kept for rollback: ${img.keptFor.map(esc).join(', ')}</span>`
+      : img.keptFor.length ? `<span class="tag t-warn" title="Kept for the rollback of ${esc(img.keptFor.join(', '))}: roll back needs this image. Removing it leaves that stack unable to roll back.">Kept for rollback: ${img.keptFor.map(esc).join(', ')}</span>`
       : img.removable ? '<span class="tag t-idle">Unused, can be removed</span>' : '<span class="muted small">Unused</span>';
     return `<div class="tr${IMG_SEL.has(img.id) ? ' selected' : ''}">
-      <span class="i-sel">${INFO.podman && !img.usedBy.length && !img.keptFor.length ? `<input type="checkbox" data-img-sel="${esc(img.id)}" aria-label="Select ${esc(img.tags[0] || img.id.slice(0, 12))}" ${IMG_SEL.has(img.id) ? 'checked' : ''}>` : ''}</span>
+      <span class="i-sel">${INFO.podman && !img.usedBy.length ? `<input type="checkbox" data-img-sel="${esc(img.id)}" aria-label="Select ${esc(img.tags[0] || img.id.slice(0, 12))}" ${IMG_SEL.has(img.id) ? 'checked' : ''}>` : ''}</span>
       <span class="i-name c-name"><span class="name">${img.tags[0] ? esc(img.tags[0]) : '<span class="muted">Untagged</span>'}</span>
         <span class="files">${esc(img.id.slice(0, 12))}${img.tags.length > 1 ? `, also ${img.tags.slice(1).map(esc).join(', ')}` : ''}</span></span>
       <span class="i-size small">${fmtBytes(img.size)}</span>
@@ -2433,7 +2433,7 @@ function renderImages() {
       { label: 'Details', run: () => showImageDetails(img) },
       { label: 'Tag…', run: () => showTag(img) },
       { sep: true },
-      { label: img.usedBy.length ? 'Remove (in use)' : img.keptFor.length ? 'Remove (kept for rollback)' : 'Remove…', danger: true, disabled: Boolean(img.usedBy.length || img.keptFor.length), run: () => showImageRemove(img) },
+      { label: img.usedBy.length ? 'Remove (in use)' : img.keptFor.length ? 'Remove (kept for rollback)…' : 'Remove…', danger: true, disabled: Boolean(img.usedBy.length), run: () => showImageRemove(img) },
     ]);
   }));
   const picked = IMAGES.images.filter((i) => IMG_SEL.has(i.id));
@@ -2447,17 +2447,19 @@ function showImagesRemove(list) {
   const total = list.reduce((a, i) => a + i.size, 0);
   const label = (i) => i.tags[0] || i.id.slice(0, 12);
   const go = `Remove ${plural(list.length, 'image')}`;
+  const lost = [...new Set(list.flatMap((i) => i.keptFor))].sort();
   openDialog(go, `<p>Removes these ${plural(list.length, 'image')} with their other names and frees up to ${fmtBytes(total)} (what other
       images share stays). No container uses them: that is checked again when you confirm, and a used one is skipped.</p>
-    <ul class="plain">${list.map((i) => `<li><code>${esc(label(i))}</code>${i.tags.length > 1 ? ` (also ${i.tags.slice(1).map(esc).join(', ')})` : ''}, ${fmtBytes(i.size)}</li>`).join('')}</ul>
+    <ul class="plain">${list.map((i) => `<li><code>${esc(label(i))}</code>${i.tags.length > 1 ? ` (also ${i.tags.slice(1).map(esc).join(', ')})` : ''}, ${fmtBytes(i.size)}${i.keptFor.length ? ` <span class="tag t-warn">Kept for rollback: ${i.keptFor.map(esc).join(', ')}</span>` : ''}</li>`).join('')}</ul>
+    ${lost.length ? `<div class="warn-note">${lost.map(esc).join(', ')} can no longer be rolled back afterwards: ${lost.length > 1 ? 'their rollback points need' : 'its rollback point needs'} these images.</div>` : ''}
     <div id="dlg-err"></div>`, `<button data-close>Cancel</button><button class="danger" id="irm-go">${go}</button>`);
   $('irm-go').addEventListener('click', async () => {
     $('irm-go').disabled = true; $('irm-go').textContent = 'Removing…';
     try {
-      const r = await api('/api/images/delete', { method: 'POST', body: JSON.stringify({ ids: list.map((i) => i.id) }) });
+      const r = await api('/api/images/delete', { method: 'POST', body: JSON.stringify({ ids: list.map((i) => i.id), dropRollback: lost.length > 0 }) });
       closeDialog();
       r.removed.forEach((id) => IMG_SEL.delete(id));
-      toast(`Removed ${plural(r.removed.length, 'image')}, freed ${fmtBytes(r.freed)}`);
+      toast(`Removed ${plural(r.removed.length, 'image')}, freed ${fmtBytes(r.freed)}${r.rollbackLost.length ? `; ${r.rollbackLost.join(', ')} can no longer be rolled back` : ''}`);
       if (r.errors.length) toast(`Not removed: ${r.errors.join('; ')}`, 'bad');
     } catch (e) {
       $('dlg-err').innerHTML = errBox(e.message); $('irm-go').disabled = false; $('irm-go').textContent = go;
@@ -2511,13 +2513,14 @@ function showTag(img) {
 }
 function showImageRemove(img) {
   openDialog('Remove image', `<div id="dlg-err"></div><p>Removes <code>${esc(img.tags[0] || img.id.slice(0, 12))}</code>${
-    img.tags.length > 1 ? ` and its other names (${img.tags.slice(1).map(esc).join(', ')})` : ''}, ${fmtBytes(img.size)}. No container uses it.</p>`,
+    img.tags.length > 1 ? ` and its other names (${img.tags.slice(1).map(esc).join(', ')})` : ''}, ${fmtBytes(img.size)}. No container uses it.</p>${img.keptFor.length
+    ? `<div class="warn-note">It is kept for the rollback of ${img.keptFor.map(esc).join(', ')}: afterwards ${img.keptFor.length > 1 ? 'they' : 'that stack'} can no longer be rolled back.</div>` : ''}`,
   '<button data-close>Cancel</button><button class="danger" id="ir-go">Remove</button>');
   $('ir-go').addEventListener('click', async () => {
     $('ir-go').disabled = true;
     try {
-      const r = await api('/api/images/delete', { method: 'POST', body: JSON.stringify({ id: img.id }) });
-      closeDialog(); toast(`Removed the image, freed ${fmtBytes(r.freed)}`); loadImages();
+      const r = await api('/api/images/delete', { method: 'POST', body: JSON.stringify({ id: img.id, dropRollback: img.keptFor.length > 0 }) });
+      closeDialog(); toast(`Removed the image, freed ${fmtBytes(r.freed)}${r.rollbackLost.length ? `; ${r.rollbackLost.join(', ')} can no longer be rolled back` : ''}`); loadImages();
     } catch (e) { $('dlg-err').innerHTML = errBox(e.message); $('ir-go').disabled = false; }
   });
 }

@@ -131,12 +131,13 @@ def image_label(row: dict) -> str:
     return row['tags'][0] if row['tags'] else row['id'][:12]
 
 
-def images_remove(ids) -> dict:
-    """Remove several images: {removed: [ids], freed, errors: [...]}. One that is unknown or used by a container
-    (checked again here) is reported and skipped; the others are still removed."""
+def images_remove(ids, drop_rollback: bool = False) -> dict:
+    """Remove several images: {removed: [ids], freed, errors: [...], rollbackLost: [stacks]}. One that is unknown or
+    used by a container (checked again here) is reported and skipped; the others are still removed. One a rollback
+    point keeps goes only with drop_rollback: that stack's point stays and says it cannot be used."""
     if not isinstance(ids, list) or not ids or not all(isinstance(x, str) for x in ids):
         raise ValueError('ids: a list of image ids')
-    removed, errors, freed = [], [], 0
+    removed, errors, freed, lost = [], [], 0, set()
     with operation('images-remove', f'{len(ids)} images'):
         rows = {r['id']: r for r in all_images()}
         for iid in dict.fromkeys(short_id(x) for x in ids):
@@ -145,7 +146,7 @@ def images_remove(ids) -> dict:
                 errors.append(f'{iid[:12]}: no such image')
             elif row['usedBy']:
                 errors.append(f'{image_label(row)}: used by {", ".join(row["usedBy"])}')
-            elif row['keptFor']:
+            elif row['keptFor'] and not drop_rollback:
                 errors.append(f'{image_label(row)}: kept for the rollback of {", ".join(row["keptFor"])} '
                               "(discard the rollback point on the stack's page first)")
             else:
@@ -156,24 +157,26 @@ def images_remove(ids) -> dict:
                     continue
                 removed.append(row['id'])
                 freed += row['size']
-    return {'removed': removed, 'freed': freed, 'errors': errors}
+                lost.update(row['keptFor'])
+    return {'removed': removed, 'freed': freed, 'errors': errors, 'rollbackLost': sorted(lost)}
 
 
 def image_remove(data: dict) -> dict:
     """{id}: remove one image, only if no container (running or stopped) uses it, checked again here.
-    {ids: [...]}: remove several (see images_remove)."""
+    {ids: [...]}: remove several (see images_remove). dropRollback: also one a rollback point keeps."""
     require_podman()
+    drop = data.get('dropRollback') is True
     if 'ids' in data:
-        return images_remove(data['ids'])
+        return images_remove(data['ids'], drop)
     with operation('image-remove', str(data.get('id') or '')):
         row = find_image(str(data.get('id') or ''))
         if row['usedBy']:
             raise ValueError(f'the image is used by {", ".join(row["usedBy"])}')
-        if row['keptFor']:
+        if row['keptFor'] and not drop:
             raise ValueError(f'the image is kept for the rollback of {", ".join(row["keptFor"])} '
                              "(discard the rollback point on the stack's page first)")
         remove_image_row(row)
-    return {'removed': row['id'], 'freed': row['size']}
+    return {'removed': row['id'], 'freed': row['size'], 'rollbackLost': row['keptFor'] if drop else []}
 
 
 def image_details(iid: str) -> dict:

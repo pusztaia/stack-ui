@@ -53,7 +53,8 @@ write it.
 - **Containers**: every container, its stack, state and published ports (as links); start, stop, restart, logs,
   details (the inspect, secret-looking values masked), remove (only outside a stack).
 - **Images**: sizes and users; pull, tag, remove (only unused: tick several to remove them at once, *Select untagged*
-  ticks the leftovers of pulls).
+  ticks the leftovers of pulls). An image kept for a stack's rollback point can be removed too, after a warning: the
+  point stays, and the stack's page says *Rollback not possible*.
 - **Resources**: the CPU and memory of every running container and of the host; also on the Stacks list (a
   *Memory* column) and on a stack's Summary tab; the host's RAM, CPU and temperature stay on top of every view
   (read from `/proc` and `/sys` alone, without asking Podman: `GET /api/host`). A container near its

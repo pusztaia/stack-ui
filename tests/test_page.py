@@ -83,6 +83,14 @@ class PageTest(Base):
                      'rb-open', 'r.rollback', 'keptFor', 'Kept for rollback', 's.rollback'):
             self.assertIn(name, page)
 
+    def test_an_image_kept_for_a_rollback_can_be_removed_and_the_stack_says_its_rollback_is_not_possible(self):
+        with urllib.request.urlopen(self.base + '/', timeout=10) as r:
+            page = r.read().decode('utf-8')
+        for name in ('dropRollback', 'r.rollbackLost', 'can no longer be rolled back', 's.rollbackBlocked',
+                     'Rollback not possible', "'Remove (kept for rollback)…'"):
+            self.assertIn(name, page, name)
+        self.assertNotIn("disabled: Boolean(img.usedBy.length || img.keptFor.length)", page)
+
     def test_the_scheduled_check_the_switch_and_the_alert_bar(self):
         with urllib.request.urlopen(self.base + '/', timeout=10) as r:
             page = r.read().decode('utf-8')
