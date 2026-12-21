@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.19
 
 - The start / stop / restart queue moved to the server: every tab (and one opened again) sees the same queue, and it
   runs on when the tab is closed. Under the change bar it shows what runs (with podman-compose's last line and how
