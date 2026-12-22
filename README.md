@@ -303,6 +303,7 @@ Python 3.14, and Node.js for the tests that run the page's script (they are skip
 pip install pyyaml -r requirements-dev.txt
 ruff check .                              # the linter (rules in ruff.toml), as the CI runs it
 python tools/test.py                      # the whole suite, its modules side by side (or: python -m unittest discover -s tests)
+python tools/test.py power_queue          # only tests/test_power_queue.py; --wsl runs it in WSL (Linux) on a copy
 ```
 
 The tests use a mock libpod API and a fake podman-compose, never a real Podman. What a real Podman answers is

@@ -114,5 +114,4 @@ never committed); this file only says where the work stands.
   `/api/containers` returns containers with `ports` (`{host, port, container, protocol}`), then call `viewLinks()`.
 - On Windows `/proc` is missing, so the line on top stays empty in the demo: set `HOST = {...}; renderHostBar()`.
 - In the browser pane, `navigate` before `resize_window`; reset the size with the `desktop` preset afterwards.
-- Linux suite: copy the checkout without `.git` and `stacks/` to a temp folder in WSL and run `python3 tools/test.py`
-  (from Git Bash call it through PowerShell: `wsl bash ...`).
+- Linux suite: `python tools/test.py --wsl` (a temp copy in WSL without `.git` and `stacks/`).

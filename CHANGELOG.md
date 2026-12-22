@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- *Tests.* `tools/test.py` shows only the FAIL / ERROR blocks of a module that did not pass (the end of the output
+  of one that crashed), takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the suite in
+  WSL on a temp copy of the checkout.
+
 ## 1.1.19
 
 - The start / stop / restart queue moved to the server: every tab (and one opened again) sees the same queue, and it

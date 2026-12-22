@@ -28,5 +28,42 @@ class OutcomeTest(unittest.TestCase):
         self.assertEqual(len(found), len(list((ROOT / 'tests').glob('test_*.py'))))
 
 
+FAILED_OUT = ('..F\n/x/y.py:3: ResourceWarning: unclosed <socket>\n'
+              '======================================================================\n'
+              'FAIL: test_x (tests.test_a.T.test_x)\n'
+              '----------------------------------------------------------------------\n'
+              'Traceback (most recent call last):\n  File "a.py", line 1\nAssertionError: 1 != 2\n\n'
+              '----------------------------------------------------------------------\n'
+              'Ran 3 tests in 0.1s\n\nFAILED (failures=1)\n')
+
+
+class ReportTest(unittest.TestCase):
+    def test_a_failed_module_shows_only_its_failures(self):
+        text = runner.report(FAILED_OUT)
+        self.assertIn('FAIL: test_x', text)
+        self.assertIn('AssertionError: 1 != 2', text)
+        self.assertNotIn('ResourceWarning', text)
+        self.assertNotIn('Ran 3 tests', text)
+
+    def test_a_module_that_crashed_shows_the_end_of_its_output(self):
+        out = '\n'.join(f'line {i}' for i in range(100)) + '\nSyntaxError: x\n'
+        text = runner.report(out)
+        self.assertIn('SyntaxError: x', text)
+        self.assertNotIn('line 10\n', text)
+
+
+class ChoiceTest(unittest.TestCase):
+    def test_modules_can_be_named_short(self):
+        self.assertEqual(runner.chosen(['power_queue', 'tests.test_page', 'test_runner']),
+                         ['tests.test_power_queue', 'tests.test_page', 'tests.test_runner'])
+
+    def test_an_unknown_name_is_refused(self):
+        with self.assertRaises(SystemExit):
+            runner.chosen(['no_such_module'])
+
+    def test_the_checkout_path_in_wsl(self):
+        self.assertEqual(runner.wsl_path(r'C:\Users\x\stack-ui'), '/mnt/c/Users/x/stack-ui')
+
+
 if __name__ == '__main__':
     unittest.main()

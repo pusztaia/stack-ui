@@ -58,15 +58,15 @@ Rules the code relies on:
 ## Tests
 
 ```bash
-python tools/test.py                           # the whole suite, its modules side by side: about 35 s on Windows, 15 s on Linux; read the Ran / OK lines
-python -m unittest tests.test_backup          # one module
+python tools/test.py                           # the whole suite, its modules side by side: about 35 s on Windows; prints only failures and the Ran / OK lines
+python tools/test.py --wsl                     # the same on Linux (WSL), on a temp copy without .git and stacks/: about 18 s
+python tools/test.py power_queue page          # only these modules: while working on a change, before the whole suite
 python -m ruff check .                         # the linter CI runs first (ruff.toml; `pip install -r requirements-dev.txt`): run it before a commit
 ```
 
-- Run the whole suite after every change and again after a version bump, on Windows **and** on Linux (WSL: copy
-  the checkout without `.git` and `stacks/` to a temp folder there and run `python3 tools/test.py`).
-  Windows skips the link and FIFO tests; Linux runs them. From Git Bash, call WSL through PowerShell
-  (`wsl bash ...`): Git Bash rewrites `/mnt/...` paths.
+- Run the whole suite after every change and again after a version bump, on Windows **and** on Linux
+  (`--wsl`). Windows skips the link and FIFO tests; Linux runs them. Do not pipe the runner's output through
+  `tail` or into a file: it is already short (a failure shows only unittest's FAIL / ERROR blocks).
 - `tests/support.py`: `Base` gives each test its own stacks folder, data folder (`STACK_UI_DATA` and the settings
   file point into it, so no test can write the real `/data`), mock libpod and fake podman-compose.
   `fresh_server()` reloads every server part in order; use it instead of `importlib.reload`. A Podman that does not
