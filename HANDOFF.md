@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2026-12-21, after 1.1.19)
+# Handoff: Stack UI (2026-12-22, after 1.1.19)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,12 +6,14 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.19** (tag `v1.1.19`, image on ghcr.io, GitHub release marked Latest). Nothing
-  unreleased; `CHANGELOG.md` has no `## Unreleased`. Only `main` exists on GitHub; no open PR or issue.
+- Latest release: **1.1.19** (tag `v1.1.19`, image on ghcr.io, GitHub release marked Latest). Unreleased
+  (`## Unreleased` in `CHANGELOG.md`, commit `74f641f`): `tools/test.py` shows only the FAIL / ERROR blocks of a
+  module that did not pass, takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the
+  suite in WSL on a temp copy. Only `main` exists on GitHub; no open PR or issue.
 - The next release would be **1.1.20** (`python tools/bump.py 1.1.20`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word); the one after it is **1.2.0**.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 733 tests OK on Windows (30 skipped) and on Linux; ruff clean; every GitHub run green.
+- Last runs: 738 tests OK on Windows (30 skipped) and on Linux (`--wsl`); ruff clean; every GitHub run green.
 - CI since `b8fef50`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
   `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.19.
 
@@ -94,10 +96,11 @@ never committed); this file only says where the work stands.
   2) a compose label `stack-ui.icon: <path>` read by Stack UI (new code; the value is untrusted stack data: validate).
   Homestock and portfolio may still show letters. The Asus router is https with its own certificate: the browser
   refuses its images.
-- **The Pi's SD card** (2026-12-21): 29 GB, 4.8 GB free (83 %); `/var/lib` 16 GB, Podman images 14.8 GB (82 images,
-  15 in use, ~6 GB reclaimable), journal 2.7 GB; the SSD has 141 GB free. Commands given to the owner, not known
-  to be run: `journalctl --vacuum-size=200M`, the Images view's cleanup (not `podman image prune -a`: it removes the
-  rollback points' images). Asked whether the kept images could be archived to the SSD: two ways offered, A) Stack
+- **The Pi's SD card**: on 2026-12-21 4.8 GB free of 29 GB (images 14.8 GB, journal 2.7 GB). After the owner's
+  cleanup (2026-12-22): 15 GB free (45 % used); 61 images (14 in use) 7.4 GB, 1.1 GB reclaimable; journal 161 MB;
+  15 containers (the owner removed Home Assistant's container for space; its image may still be on disk, its data
+  and `home-assistant_v2.db` stay in its host folder). Not `podman image prune -a`: it removes the rollback points'
+  images. Asked whether the kept images could be archived to the SSD: two ways offered, A) Stack
   UI saves a replaced point's images as tar files into a set folder and loads them back on roll back (new code;
   the archive holds whole images, the SD card frees only their own layers), B) move Podman's storage (`graphroot`)
   to the SSD (no code; recommended). The owner has not chosen.
