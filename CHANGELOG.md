@@ -5,6 +5,8 @@
 - *Tests.* `tools/test.py` shows only the FAIL / ERROR blocks of a module that did not pass (the end of the output
   of one that crashed), takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the suite in
   WSL on a temp copy of the checkout.
+- *Docs.* `docs/HOWTO.md`: the everyday jobs step by step, with the reference (every feature, the configuration,
+  security, backup) at its end; the README is a short overview that links to it.
 
 ## 1.1.19
 

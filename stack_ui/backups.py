@@ -4,7 +4,7 @@ saved into a backup folder on the host (STACK_UI_BACKUP_DIR, the last STACK_UI_B
 What is in it: settings.json (the API token's hash), schedule.json, deployed/ (the files of each stack's last
 deploy) and rollback/ (the rollback points), plus stack-ui-backup.json naming the version and the time. Only
 regular files, read without following a link; half-written leftovers (*.new, *.tmp) stay out. It is taken under
-the one change lock, so it never holds a deploy half way. Restoring is done by hand (README: Backup)."""
+the one change lock, so it never holds a deploy half way. Restoring is done by hand (docs/HOWTO.md: Backup)."""
 import io
 import json
 import os

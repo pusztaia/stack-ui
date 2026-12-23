@@ -36,7 +36,9 @@ has its own `stacks/CLAUDE.md` and is gitignored: never commit, push or publish 
 `page.html` is the whole front end. `client/stack-ui-client.py` deploys from a script (API token). `tools/`:
 `install-pi.py` (SSH installer), `release-notes.py` (a version's CHANGELOG section), `bump.py` (the version bump),
 `podman-sample.py` (a real Podman's answers as a test fixture), `test.py` (the test modules side by side). `docs/superpowers/`: specs
-and plans of the larger changes.
+and plans of the larger changes. `docs/HOWTO.md` is the user guide (the steps, then the Reference: every feature,
+the configuration, security, backup); `README.md` stays a short overview that links to it. A feature change updates
+the HOWTO.
 
 Rules the code relies on:
 

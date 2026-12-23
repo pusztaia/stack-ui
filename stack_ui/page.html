@@ -2858,7 +2858,7 @@ async function loadBackup() {
     <div id="bk-msg"></div>
     <p class="muted small">This page's own state: the API token's hash, the daily check's settings, the files of each stack's last
       deploy and the rollback points. Not in it: the stacks' folders, the password, the Podman secrets' values, volumes and images.
-      Restoring is done by hand (README: <i>Backup</i>).</p>
+      Restoring is done by hand (docs/HOWTO.md: <i>Backup</i>).</p>
     ${b.ready ? `<p class="muted small">On the server: <code>${esc(b.folder)}</code> (the newest ${b.keep} are kept).</p>`
       : '<p class="muted small">No backup folder on the server: mount one into the container and set <code>STACK_UI_BACKUP_DIR</code> to it. The download works without it.</p>'}
     <div class="head-actions" style="justify-content:flex-end">

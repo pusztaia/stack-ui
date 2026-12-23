@@ -1,6 +1,6 @@
 # Stack UI - copy this file, set STACKS_DIR (and STACK_UI_ALLOWED_HOSTS), then:
 #   sudo podman-compose -f compose.example.yaml up -d      (rootful; rootless: without sudo, see the socket below)
-# The page's password: its hash is a Podman secret (see README, Install, step 2).
+# The page's password: its hash is a Podman secret (see docs/HOWTO.md, Install, step 2).
 services:
   stack-ui:
     image: ghcr.io/pusztaia/stack-ui:1
@@ -17,7 +17,7 @@ services:
       STACK_UI_SELF: stack-ui
       # a user name the sign-in asks for besides the password (letters, digits, . _ -); without it the password alone
       # STACK_UI_USERNAME: admin
-      # behind a reverse proxy: its address / network, so the login throttle counts each client (README, Configuration)
+      # behind a reverse proxy: its address / network, so the login throttle counts each client (docs/HOWTO.md, Configuration)
       # STACK_UI_TRUSTED_PROXIES: 172.18.0.0/16
       # Settings > Backup > Save on the server writes here (the volume line below); the download works without it
       # STACK_UI_BACKUP_DIR: /backup
