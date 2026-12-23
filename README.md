@@ -6,6 +6,8 @@ One container, Python 3.14 (standard library) + PyYAML, no database.
 
 <p align="center"><img src="docs/architecture.svg" width="860" alt="A browser and a deploy script reach the Stack UI container over HTTP. On the Podman host Stack UI runs podman-compose and talks to Podman over its socket; Podman runs the stacks' containers. Stack UI keeps its own state in STACK_UI_DATA and edits the stacks' files in STACKS_DIR, which a container may mount. It asks image registries whether a newer image exists."></p>
 
+Step by step, for the everyday jobs: [docs/HOWTO.md](docs/HOWTO.md).
+
 The page's own state lives in `STACK_UI_DATA`, never in a stack's folder: a container that mounts its folder could
 write it.
 

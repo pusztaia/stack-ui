@@ -7,14 +7,14 @@ never committed); this file only says where the work stands.
 ## Where it stands
 
 - Latest release: **1.1.19** (tag `v1.1.19`, image on ghcr.io, GitHub release marked Latest). Unreleased
-  (`## Unreleased` in `CHANGELOG.md`, commit `74f641f`): `tools/test.py` shows only the FAIL / ERROR blocks of a
+  (`## Unreleased` in `CHANGELOG.md`, commit `b9ddda1`): `tools/test.py` shows only the FAIL / ERROR blocks of a
   module that did not pass, takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the
   suite in WSL on a temp copy. Only `main` exists on GitHub; no open PR or issue.
 - The next release would be **1.1.20** (`python tools/bump.py 1.1.20`, whole suite on Windows and Linux, then
   commit, push, tag, push the tag: each on the owner's word); the one after it is **1.2.0**.
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
 - Last runs: 738 tests OK on Windows (30 skipped) and on Linux (`--wsl`); ruff clean; every GitHub run green.
-- CI since `b8fef50`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
+- CI since `da8ed22`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
   `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.19.
 
 ## Released 1.1.4 – 1.1.19 (for context)
