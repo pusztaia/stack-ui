@@ -49,7 +49,12 @@ The page answers only to the names in `STACK_UI_ALLOWED_HOSTS`: open it by an ad
 ## 2. Find your way around
 
 - **Side bar:** Stacks, Links, Containers, Resources, Health, Activity, Images, Logs, Networks, Volumes, Secrets,
-  Settings; *Theme* switches light / dark. On a narrow screen (a phone, under 900 px) it is a row at the top that scrolls sideways.
+  Settings; *Theme* switches light / dark. On a phone (upright, or on its side) it is a bar at the bottom with Stacks,
+  Links, Containers and Health; *More* opens the rest.
+- **Go to (Ctrl+K, ⌘K on a Mac):** type part of a view's or a stack's name, or *Check for updates* / *Add stack*;
+  the arrows choose, Enter goes.
+- **The stacks list:** each stack says its state in words beside its name (*Running*, *Partly running*, *Stopped*,
+  *Not deployed*). *Deployed* shows *Matches*, *Changed* or, before the first *Update* through the page, a dash.
 - **The line on top** of every view: the host's memory, CPU and temperature, and a warning when a disk fills up, a
   container is in a restart loop or the power supply is weak.
 - **The change bar:** one change runs at a time. While it runs, a bar under the line on top says what it is and how
@@ -272,7 +277,7 @@ stack (it is protected).
 | *Busy* / a change is refused | Another change runs (the change bar names it). Wait, or *Cancel* it. Start / stop / restart wait in the queue instead. |
 | The page does not open by a new address | Add the address to `STACK_UI_ALLOWED_HOSTS` and recreate the page's container. |
 | Locked out after wrong passwords | Wait a few minutes; the Activity log shows the tries. |
-| *Unknown* on every stack | The data folder was lost or is new: the next *Update* of each stack records it again. |
+| A dash under *Deployed* on every stack | The data folder was lost or is new: the next *Update* of each stack records it again. |
 | *Differs* | The files were changed outside the page. See the diff; *Update* deploys them. |
 | *Rollback not possible* | An image of the rollback point was removed. The next update makes a new point. |
 | A deploy stops at its checks | The message names the missing network, the taken port or the missing secret: create it, or change the compose file. |
@@ -511,7 +516,7 @@ The page keeps its own state in its data folder (`STACK_UI_DATA`, `/data` in the
 | `deployed/<stack>/` | the files of each stack's last deploy (*Differs*, the *Diff* tab) |
 | `rollback/<stack>/` | each stack's rollback point |
 
-Lost, the page still works, but every stack shows *Unknown* until its next *Update*, no stack has a rollback
+Lost, the page still works, but no stack can say under *Deployed* whether it matches until its next *Update*, no stack has a rollback
 point, the automatic update holds back every stack until it is updated from the page once, and the scripts need a
 new API token.
 

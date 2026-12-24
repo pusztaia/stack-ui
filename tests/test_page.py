@@ -245,9 +245,61 @@ class LayoutTest(Base):
         self.assertIn('scrollbar-width: none', self.css('.side'))
         self.assertIn('4.75rem', self.css('.app'))   # the menu grows with the browser's text size
 
-    def test_the_phone_menu_takes_only_its_own_height(self):
-        phone = self.page[self.page.index('@media (max-width: 760px)'):]
-        self.assertIn('grid-template-rows: auto 1fr', phone[:phone.index('\n  }')])
+    def nav_media(self):
+        nav = self.page[self.page.index('@media (max-width: 760px), (max-height: 500px)'):]
+        return nav[:nav.index('\n  }')]
+
+    def test_a_phone_has_a_tab_bar_at_the_bottom_with_more(self):
+        # a row of 12 at the top showed 3.5 of them; Settings and Theme were off the screen (and in landscape below it)
+        nav = self.nav_media()
+        for want in ('position: fixed', 'bottom: 0', 'env(safe-area-inset-bottom)'):
+            self.assertIn(want, nav)
+        self.assertIn('id="nav-more"', self.page)
+        self.assertIn('class="nav-more-list"', self.page)
+        primary = self.page[self.page.index('<nav class="side"'):self.page.index('class="nav-more-list"')]
+        for view in ('stacks', 'links', 'containers', 'health'):
+            self.assertIn(f'data-nav="{view}"', primary)
+        self.assertNotIn('data-nav="settings"', primary)
+
+    def test_the_stacks_actions_stay_in_sight(self):
+        self.assertIn('.stacks .c-act, .stacks .th > :last-child { position: sticky; right: 0;', self.page)
+
+    def test_a_stacks_containers_become_cards_before_they_overflow(self):
+        mid = self.page[self.page.index('@media (max-width: 1000px)'):]
+        mid = mid[:mid.index('\n  }')]
+        self.assertIn('.conts .tr { grid-template-columns: minmax(0, 1fr) auto', mid)
+        self.assertIn(".k-cpu::before { content: 'CPU '", mid)
+
+    def test_cards_and_panels_have_the_larger_radius(self):
+        self.assertIn('--r: 8px', self.page)
+        self.assertIn('var(--r-lg)', self.css('.panel'))
+        self.assertIn('var(--r-lg)', self.css('.table'))
+
+    def test_stack_names_and_headings_are_set_in_the_sans_serif(self):
+        self.assertIn('var(--sans)', self.css('.name'))
+        self.assertIn('var(--sans)', self.css('.tr.th'))
+        self.assertNotIn('uppercase', self.css('.tr.th'))
+        self.assertNotIn('uppercase', self.css('.panel h2'))
+
+    def test_a_new_view_takes_the_focus_to_its_heading(self):
+        hc = self.page[self.page.index("window.addEventListener('hashchange'"):]
+        hc = hc[:hc.index('\n});')]
+        self.assertIn('swapView()', hc)
+        swap = self.page[self.page.index('function swapView'):][:400]
+        for want in ('focusHeading()', 'startViewTransition', 'prefers-reduced-motion'):
+            self.assertIn(want, swap)
+
+    def test_ctrl_k_opens_the_command_palette(self):
+        self.assertIn('<dialog id="palette"', self.page)
+        self.assertIn("e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)", self.page)
+
+    def test_the_stacks_summary_is_tiles(self):
+        self.assertIn('class="chips tiles" id="chips"', self.page)
+
+    def test_view_subtitles_are_one_short_sentence(self):
+        import re
+        for sub in re.findall(r'<p class="sub">([^$<]*(?:<(?!/p>)[^<]*)*)</p>', self.page):
+            self.assertLess(len(re.sub(r'<[^>]+>', '', sub)), 90, sub)
 
     def test_the_stacks_list_becomes_cards_on_a_tablet(self):
         tablet = self.page[self.page.index('@media (max-width: 900px)'):]
@@ -269,11 +321,11 @@ class LayoutTest(Base):
         # pushed the More button to a line of its own
         self.assertIn('<span>Restart all</span>', self.page)
 
-    def test_a_containers_numbers_on_a_phone_say_what_they_are(self):
-        phone = self.page[self.page.index('@media (max-width: 760px)'):]
-        phone = phone[:phone.index('\n  }')]
-        self.assertIn(".k-cpu::before { content: 'CPU '", phone)
-        self.assertIn(".k-mem::before { content: 'Memory '", phone)
+    def test_a_containers_numbers_on_a_card_say_what_they_are(self):
+        mid = self.page[self.page.index('@media (max-width: 1000px)'):]
+        mid = mid[:mid.index('\n  }')]
+        self.assertIn(".k-cpu::before { content: 'CPU '", mid)
+        self.assertIn(".k-mem::before { content: 'Memory '", mid)
 
     def test_the_stack_tabs_fit_a_phone(self):
         self.assertIn("diff: 'Compare' }", self.page)

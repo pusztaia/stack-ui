@@ -369,6 +369,42 @@ check('the selection bar offers start, stop and restart of the selected stacks',
   }
 });
 
+check('a stack row says its state in words, not by colour alone', () => {
+  const row = (status, states) => page(`stateTag({ stack: ${status === null ? 'null' : `{ status: ${status} }`}, containers: ${JSON.stringify(states.map((st) => ({ state: st })))} })`);
+  if (!row(1, ['running']).includes('t-ok') || !row(1, ['running']).includes('>Running<')) throw new Error('running');
+  if (!row(1, ['running', 'exited']).includes('t-warn')) throw new Error('partly');
+  if (!row(0, ['exited']).includes('>Stopped<')) throw new Error('stopped');
+  if (!row(null, []).includes('>Not deployed<')) throw new Error('not deployed');
+});
+
+check('no record of the last deploy is a quiet dash with its reason, not a grey Unknown tag', () => {
+  page(`DRIFT = { a: { state: 'unknown' } }`);
+  const cell = page(`driftCell({ name: 'a', stack: { status: 1 } })`);
+  if (cell.includes('Unknown') || !cell.includes('—') || !cell.includes('title=')) throw new Error(cell);
+  const detail = page(`driftCell({ name: 'a', stack: { status: 1 } }, true)`);
+  if (!detail.includes('Not known yet')) throw new Error(`the stack page says it in words: ${detail}`);
+});
+
+check('the command palette finds views and stacks', () => {
+  page(`STACKS = [{ name: 'media', containers: [] }, { name: 'grafana', containers: [] }]`);
+  const hashes = (q) => page(`paletteItems(${JSON.stringify(q)})`).map((i) => i.hash || i.run);
+  if (!hashes('med').includes('#/stacks/media/summary')) throw new Error('a stack');
+  if (hashes('med').includes('#/stacks/grafana/summary')) throw new Error('only what matches');
+  if (!hashes('heal').includes('#/health')) throw new Error('a view');
+  if (page(`paletteItems('')`).length < 12) throw new Error('every view without a query');
+  if (!hashes('update').includes('check-updates')) throw new Error('an action');
+});
+
+check('the health tiles: temperature, load, memory and disk, each with its level', () => {
+  const tiles = page(`healthTiles({ temperature: { celsius: 72.4, level: 'warn' }, load: { one: 0.5, five: 0.4, fifteen: 0.3, cpus: 4, level: 'ok' },
+    disks: [{ path: '/', percent: 91.2, level: 'bad', free: 1e9, total: 3e10 }] }, { memUsed: 2e9, memTotal: 4e9 })`);
+  for (const want of ['Temperature', '72.4', 'Load', 'Memory', 'Disk', '91.2', 'data-level="warn"', 'data-level="bad"']) {
+    if (!tiles.includes(want)) throw new Error(`missing ${want}`);
+  }
+  const none = page(`healthTiles({ temperature: null, load: null, disks: [] }, null)`);
+  if (!none.includes('not available here')) throw new Error('what cannot be read says so');
+});
+
 (async () => {
   console.log(failed ? `FAILED ${failed} of ${ran}` : `OK ${ran}`);
   process.exit(failed ? 1 : 0);

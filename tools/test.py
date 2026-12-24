@@ -88,6 +88,7 @@ def main() -> int:
     parser.add_argument('--wsl', action='store_true', help='run it in WSL on a copy of the checkout')
     parser.add_argument('names', nargs='*', help='only these modules (power_queue, test_page, ...)')
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors='replace')   # a failure's text may not fit a Windows console's code page
     if args.wsl:
         return in_wsl([f'-j{args.j}', *args.names])
     selected = chosen(args.names) if args.names else modules()

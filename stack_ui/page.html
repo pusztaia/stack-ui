@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Stack UI __VERSION__</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -24,7 +24,9 @@
     --bad-text: #1a0606; --hunk: #7dd3fc; --shadow: 0 14px 34px rgba(0, 0, 0, .55);
     --head: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", system-ui, sans-serif;
     --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-    --r: 4px;
+    --sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, Ubuntu, sans-serif;
+    --r: 8px; --r-lg: 12px;   /* controls; cards, panels and dialogs */
+    --elev: 0 1px 2px rgba(0, 0, 0, .28);
     color-scheme: dark;
   }
   :root[data-theme="light"] {
@@ -35,15 +37,18 @@
     --bad: #b91c1c; --bad-soft: rgba(185, 28, 28, .08); --idle: #55677a; --idle-soft: rgba(85, 103, 122, .11);
     --code: #eef2f5; --add: #166534; --add-bg: #dcfce7; --del: #991b1b; --del-bg: #fee2e2;
     --bad-text: #ffffff; --hunk: #075985; --shadow: 0 14px 34px rgba(15, 30, 45, .16);
+    --elev: 0 1px 2px rgba(15, 30, 45, .06), 0 1px 4px rgba(15, 30, 45, .04);
     color-scheme: light;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { scrollbar-color: var(--line) transparent; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+         font: var(--fs-body)/1.45 var(--sans); }
   a { color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1:focus:not(:focus-visible) { outline: none; }   /* a new view takes the focus to its heading (focusHeading) */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
   svg.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
            stroke-linecap: round; stroke-linejoin: round; }
   svg.ic.fill { fill: currentColor; stroke: none; }
@@ -51,21 +56,23 @@
   /* layout */
   .app { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); min-height: 100vh; }
   .side { background: var(--nav); border-right: 1px solid var(--line); display: flex; flex-direction: column;
-          gap: 4px; padding: 12px 8px; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: none; }
+          gap: 2px; padding: 12px 8px; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: none; }
   .brand { display: grid; place-items: center; height: 40px; margin-bottom: 10px; color: var(--accent); }
   .brand img { width: 34px; height: 34px; display: block; }
-  .nav-a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px; border-radius: var(--r);
-           color: var(--muted); text-decoration: none; font: var(--fs-xs) var(--mono); letter-spacing: .02em; position: relative;
+  .nav-a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border-radius: var(--r);
+           color: var(--muted); text-decoration: none; font: 500 var(--fs-xs) var(--sans); position: relative;
            transition: background-color .12s, color .12s; }
   .nav-a svg.ic { width: 20px; height: 20px; }
   .nav-a:hover { background: var(--hover); color: var(--text); }
-  .nav-a[aria-current="page"] { color: var(--text); background: var(--accent-soft); }
-  .nav-a[aria-current="page"] svg.ic { color: var(--accent); }
+  .nav-a[aria-current="page"], .nav-a.here { color: var(--text); background: var(--accent-soft); }
+  .nav-a[aria-current="page"] svg.ic, .nav-a.here svg.ic { color: var(--accent); }
   .nav-a[aria-current="page"]::after { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px;
                                        border-radius: 0 3px 3px 0; background: var(--accent); }
   .side .grow { flex: 1; }
   .ver { text-align: center; font: var(--fs-xs) var(--mono); color: var(--faint); padding: 2px 0 4px; }
-  .side button.nav-a { border: 0; background: transparent; font: var(--fs-xs) var(--mono); cursor: pointer; width: 100%; }
+  .side button.nav-a { border: 0; background: transparent; font: 500 var(--fs-xs) var(--sans); cursor: pointer; width: 100%; }
+  .nav-more-list { display: contents; }   /* a desktop: the rest of the menu, in line; a phone: the More sheet */
+  #nav-more { display: none; }
   main { padding: 22px 28px 96px; min-width: 0; }
   .content { max-width: 1240px; margin: 0 auto; }
 
@@ -115,13 +122,19 @@
   button.chip b { color: var(--text); font: 600 var(--fs-md) var(--mono); }
   button.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
   button.chip.c-warn b { color: var(--warn); }
+  .chips.tiles { gap: 8px; }
+  .chips.tiles button.chip { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 2px; flex: 1 1 6rem; max-width: 11rem;
+                             padding: 8px 14px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--elev); }
+  .chips.tiles button.chip.on { background: var(--accent-soft); }
+  .chips.tiles button.chip b { font: 600 1.25rem/1.1 var(--head); }
 
   /* tables */
-  .table { border: 1px solid var(--line); border-radius: var(--r); overflow-x: auto; overflow-y: hidden; background: var(--panel); }
+  .table { border: 1px solid var(--line); border-radius: var(--r-lg); overflow-x: auto; overflow-y: hidden; background: var(--panel); box-shadow: var(--elev); }
   .tr { display: grid; grid-template-columns: 36px 34px minmax(150px, 1.3fr) minmax(150px, 1.7fr) 130px 104px 140px 124px;
         gap: 10px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--line-soft); }
   .tr:first-child { border-top: 0; }
-  .tr.th { font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--faint);
+  .stacks .tr { background: var(--panel); }   /* opaque: the sticky actions cell takes the row's background */
+  .tr.th { font: 600 var(--fs-sm) var(--sans); color: var(--muted);
            padding-top: 8px; padding-bottom: 8px; background: var(--code); }
   /* status edge: the row's state runs down its left side (a row that holds a state icon or lamp) */
   .tr:has(.s-run), .tr:has(.d-ok) { box-shadow: inset 3px 0 0 var(--ok); }
@@ -132,11 +145,14 @@
   .tr[data-row] { cursor: pointer; }
   .tr[data-row] { transition: background-color .1s; }
   .tr[data-row]:hover { background: var(--hover); }
-  .tr.selected { background: var(--accent-soft); }
+  .tr.selected { background: linear-gradient(var(--accent-soft), var(--accent-soft)) var(--panel); }
+  /* the actions stay in sight when a narrow window scrolls the list sideways */
+  .stacks .c-act, .stacks .th > :last-child { position: sticky; right: 0; background: inherit; }
   .images .tr { grid-template-columns: 22px minmax(220px, 2fr) 84px 110px minmax(150px, 1.4fr) 130px 44px; }
   .conts .tr { grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.6fr) minmax(100px, .9fr) 64px 130px 130px minmax(90px, 170px); }
   .c-name { display: flex; flex-direction: column; min-width: 0; }
-  .name { color: var(--text); font: 600 var(--fs-base) var(--mono); text-decoration: none; overflow-wrap: anywhere; }
+  .name { color: var(--text); font: 600 var(--fs-body) var(--sans); text-decoration: none; overflow-wrap: anywhere; }
+  .c-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
   a.name:hover { color: var(--accent); }
   .files { color: var(--faint); font: var(--fs-sm) var(--mono); overflow-wrap: anywhere; }
   .stacks .files { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* "compose.y / aml" read badly */
@@ -149,12 +165,12 @@
   .d-bad { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
   .d-idle { background: var(--idle); box-shadow: 0 0 0 3px var(--idle-soft); }
   .state { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r); }
-  .state.big { width: 38px; height: 38px; border-radius: 6px; } .state.big svg.ic { width: 21px; height: 21px; }
+  .state.big { width: 38px; height: 38px; border-radius: var(--r-lg); } .state.big svg.ic { width: 21px; height: 21px; }
   .s-run { background: var(--ok-soft); color: var(--ok); }
   .s-part { background: var(--warn-soft); color: var(--warn); }
   .s-stop { background: var(--idle-soft); color: var(--idle); }
   .s-none { border: 1px dashed var(--line); color: var(--faint); }
-  .tag { display: inline-block; font: 500 var(--fs-sm) var(--mono); letter-spacing: .02em; padding: 2px 7px; border-radius: 3px; border: 0; white-space: nowrap; }
+  .tag { display: inline-block; font: 600 var(--fs-sm) var(--sans); padding: 2px 8px; border-radius: 6px; border: 0; white-space: nowrap; }
   button.tag { cursor: pointer; } button.tag:hover { text-decoration: underline; border: 0; }
   .t-ok { background: var(--ok-soft); color: var(--ok); }
   .t-warn { background: var(--warn-soft); color: var(--warn); }
@@ -172,7 +188,7 @@
   .b-ok > i { background: var(--ok); } .b-warn > i { background: var(--warn); } .b-bad > i { background: var(--bad); } .b-idle > i { background: var(--idle); }
   .muted { color: var(--muted); } .small { font-size: var(--fs-md); } .pad { padding: 18px 2px; }
   .empty { padding: 28px 18px; text-align: center; color: var(--muted); }
-  .sec-title { margin: 22px 0 8px; font: 600 var(--fs-sm)/1.2 var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .sec-title { margin: 22px 0 8px; font: 600 var(--fs-body)/1.3 var(--sans); color: var(--text); }
   a.tag { text-decoration: none; }
   .table .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
   /* a health / restart tag is never cut ("unhealthy" matters most): the container's name beside it wraps instead */
@@ -181,19 +197,28 @@
   /* selection bar */
   .selbar { position: sticky; bottom: 18px; display: flex; gap: 10px; align-items: center; width: fit-content;
             margin: 14px auto 0; padding: 8px 10px 8px 16px; background: var(--panel); border: 1px solid var(--accent);
-            border-radius: 6px; box-shadow: var(--shadow); }
+            border-radius: var(--r-lg); box-shadow: var(--shadow); }
 
   /* detail */
   .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; overflow-y: hidden; }
-  .tabs a { padding: 8px 14px; font: var(--fs-md) var(--mono); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs a { padding: 8px 14px; font: 500 var(--fs-base) var(--sans); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
   .tabs a:hover { color: var(--text); }
   .tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
   .tabs a.mod::after { content: " •"; color: var(--warn); }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; }
-  .panel h2 { margin: 0 0 12px; font: 600 var(--fs-sm)/1.2 var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
-  .panel > .table { margin: 0 -1px -1px; border-radius: 0 0 var(--r) var(--r); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--elev); }
+  .panel h2 { margin: 0 0 12px; font: 600 var(--fs-body)/1.3 var(--sans); color: var(--text); }
+  .panel > .table { margin: 0 -1px -1px; border-radius: 0 0 var(--r-lg) var(--r-lg); box-shadow: none; }
+  /* the health tiles: the four numbers to read first */
+  .hl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .tile { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: var(--r-lg); box-shadow: var(--elev); min-width: 0; }
+  .tile-k { color: var(--muted); font-size: var(--fs-base); }
+  .tile-v { font: 600 1.5rem/1.1 var(--head); font-variant-numeric: tabular-nums; }
+  .tile-s { color: var(--muted); font-size: var(--fs-md); }
+  .tile .bar { width: 100%; margin-top: 4px; }
+  .tile[data-level="warn"] .tile-v { color: var(--warn); } .tile[data-level="bad"] .tile-v { color: var(--bad); }
   dl.kv { display: grid; grid-template-columns: 170px 1fr; gap: 8px 14px; margin: 0; font-size: var(--fs-base); }
-  dl.kv dt { color: var(--muted); font: var(--fs-md) var(--mono); padding-top: 1px; } dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+  dl.kv dt { color: var(--muted); font: var(--fs-base) var(--sans); padding-top: 1px; } dl.kv dd { margin: 0; overflow-wrap: anywhere; }
   .editor-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
   .editor-bar .grow { flex: 1; }
   .dirty { color: var(--warn); font-weight: 600; font-size: var(--fs-base); }
@@ -223,7 +248,7 @@
   .opbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 9px 14px; border-radius: var(--r);
            margin-bottom: 14px; background: var(--warn-soft); color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); font: var(--fs-base) var(--mono); }
   .opbar button { margin-left: auto; }
-  .queue { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin: 0 0 14px; background: var(--panel); }
+  .queue { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 14px; margin: 0 0 14px; background: var(--panel); }
   .queue .q-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .queue .q-head button:first-of-type { margin-left: auto; }
   .queue li { display: grid; grid-template-columns: minmax(120px, max-content) max-content 1fr max-content; gap: 10px; align-items: center; padding: 4px 0; }
@@ -257,7 +282,7 @@
 
   /* dialog, menu, toasts */
   dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--line);
-           border-radius: 6px; padding: 0; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+           border-radius: var(--r-lg); padding: 0; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
   dialog::backdrop { background: rgba(2, 6, 10, .62); backdrop-filter: blur(2px); }
   .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px;
               border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
@@ -266,7 +291,7 @@
   .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line);
               position: sticky; bottom: 0; background: var(--panel); }
   .menu { position: fixed; z-index: 30; min-width: 200px; background: var(--panel); border: 1px solid var(--line);
-          border-radius: 6px; box-shadow: var(--shadow); padding: 4px; }
+          border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 4px; }
   .menu button { display: flex; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: var(--r); }
   .menu button:hover { background: var(--hover); border: 0; }
   .menu button.danger-text { color: var(--bad); }
@@ -297,7 +322,7 @@
   #ln-body > .panel { break-inside: avoid; }
   #ln-body > .empty, #ln-body > p { column-span: all; }
   .lks { display: grid; gap: 8px; }
-  .lk { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: var(--r); background: var(--code); min-width: 0; }
+  .lk { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--code); min-width: 0; }
   .lk > a, .lk > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; text-decoration: none; color: var(--text); overflow-wrap: anywhere; }
   .lk > a { flex-direction: row; align-items: center; gap: 10px; }
   .lk-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -312,6 +337,12 @@
   #ln-edit[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .ports { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
   pre.json { max-height: 60vh; overflow: auto; font-size: var(--fs-sm); }
+  #palette { width: min(560px, calc(100vw - 24px)); margin-top: 12vh; padding: 8px; }
+  #pal-q { width: 100%; font-size: var(--fs-body); }
+  #pal-list { display: grid; gap: 2px; margin-top: 6px; max-height: 50vh; overflow-y: auto; }
+  .pal-item { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; }
+  .pal-item[aria-selected="true"], .pal-item:hover { background: var(--accent-soft); border: 0; }
+  .pal-item small { color: var(--muted); }
 
   /* a tablet: the stacks list as cards, so its actions are not off to the right */
   @media (max-width: 900px) {
@@ -325,6 +356,14 @@
     .c-drift > .muted, .c-img > .muted, .c-mem > .muted { display: none; }
     .stacks .c-sel, .stacks .c-state { align-self: start; }
   }
+  /* a stack's containers: cards before the table runs out of room (its buttons wrapped, its last column was cut) */
+  @media (max-width: 1000px) {
+    .conts .th { display: none; }
+    .conts .tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kname kact" "kimg kimg" "kstat kupd" "kcpu kmem"; gap: 4px 10px; }
+    .k-name { grid-area: kname; } .k-img { grid-area: kimg; } .k-stat { grid-area: kstat; } .k-upd { grid-area: kupd; } .k-act { grid-area: kact; }
+    .k-cpu { grid-area: kcpu; } .k-mem { grid-area: kmem; justify-self: end; }
+    .k-cpu::before { content: 'CPU '; color: var(--muted); } .k-mem::before { content: 'Memory '; color: var(--muted); font-size: var(--fs-sm); }
+  }
   /* a finger: icon buttons of 44 px */
   @media (pointer: coarse) {
     button.icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
@@ -333,15 +372,6 @@
     #ln-search { width: 100%; }
     #hostbar { justify-content: flex-start; gap: 4px 14px; }
     #hostbar .hl-chips { display: none; }
-    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }   /* else the menu row takes a share of the height */
-    .side { min-width: 0; flex-direction: row; align-items: center; height: auto; overflow-y: visible; z-index: 10; padding: 6px 8px; border-right: 0;
-            border-bottom: 1px solid var(--line); overflow-x: auto; }
-    .brand { margin: 0 4px 0 2px; height: auto; }
-    .brand img { width: 28px; height: 28px; }
-    .nav-a, .side button.nav-a { flex-direction: row; font-size: var(--fs-md); padding: 7px 10px; width: auto; white-space: nowrap; }
-    .nav-a[aria-current="page"]::before { display: none; }
-    .ver { padding: 0 6px; white-space: nowrap; }
-    .nav-a[aria-current="page"]::after { left: 8px; right: 8px; top: auto; bottom: -6px; width: auto; height: 2px; border-radius: 2px 2px 0 0; }
     main { padding: 16px 16px 96px; }
     .search { min-width: 0; flex: 1 1 100%; }
     .head-actions { width: 100%; }
@@ -350,10 +380,6 @@
     .i-sel { grid-area: isel; } .i-act { grid-area: iact; }
     .i-name { grid-area: iname; } .i-upd { grid-area: iupd; } .i-used { grid-area: iused; } .i-size { grid-area: isize; }
     .i-created { grid-area: icreated; justify-self: end; }
-    .conts .tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kname kact" "kimg kimg" "kstat kupd" "kcpu kmem"; gap: 4px 10px; }
-    .k-name { grid-area: kname; } .k-img { grid-area: kimg; } .k-stat { grid-area: kstat; } .k-upd { grid-area: kupd; } .k-act { grid-area: kact; }
-    .k-cpu { grid-area: kcpu; } .k-mem { grid-area: kmem; justify-self: end; }
-    .k-cpu::before { content: 'CPU '; color: var(--muted); } .k-mem::before { content: 'Memory '; color: var(--muted); font-size: var(--fs-sm); }
     .hist { grid-template-columns: 1fr; }
     .res .tr { grid-template-columns: minmax(0, 1fr) auto; }
     .usage .tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -361,6 +387,26 @@
     .acts .tr { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
     .acts .tr > .a-msg { grid-column: 1 / -1; }
     dl.kv { grid-template-columns: 1fr; gap: 2px; } dl.kv dd { margin-bottom: 8px; }
+  }
+  /* a phone, upright or on its side: the menu is a tab bar at the bottom, in reach of a thumb; the rest is under More */
+  @media (max-width: 760px), (max-height: 500px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; height: auto; flex-direction: row; align-items: stretch;
+            gap: 2px; padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+            border-right: 0; border-top: 1px solid var(--line); overflow: visible; }
+    .brand, .side .grow, .ver { display: none; }
+    .nav-a, .side button.nav-a { flex: 1 1 0; min-width: 0; min-height: 48px; justify-content: center; padding: 4px 2px; width: auto; }
+    .nav-a[aria-current="page"]::after { left: 30%; right: 30%; top: -4px; bottom: auto; width: auto; height: 2px; border-radius: 0 0 2px 2px; }
+    #nav-more { display: flex; }
+    .nav-more-list { display: none; }
+    .side.open .nav-more-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; position: fixed; left: 8px; right: 8px;
+            bottom: calc(66px + env(safe-area-inset-bottom)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 8px;
+            background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+    .side.open .nav-more-list .nav-a { min-height: 56px; }
+    .side.open .nav-more-list .nav-a[aria-current="page"]::after { display: none; }
+    main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .selbar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+    .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -371,8 +417,10 @@
     <a class="nav-a" href="#/stacks" data-nav="stacks"></a>
     <a class="nav-a" href="#/links" data-nav="links"></a>
     <a class="nav-a" href="#/containers" data-nav="containers"></a>
-    <a class="nav-a" href="#/resources" data-nav="resources"></a>
     <a class="nav-a" href="#/health" data-nav="health"></a>
+    <button class="nav-a" id="nav-more" aria-expanded="false" aria-controls="nav-more-list"></button>
+    <div class="nav-more-list" id="nav-more-list">
+    <a class="nav-a" href="#/resources" data-nav="resources"></a>
     <a class="nav-a" href="#/activity" data-nav="activity"></a>
     <a class="nav-a" href="#/images" data-nav="images"></a>
     <a class="nav-a" href="#/logs" data-nav="logs"></a>
@@ -384,6 +432,7 @@
     <div class="ver" title="Stack UI __VERSION__">v__VERSION__</div>
     <button class="nav-a" id="theme" title="Switch light / dark"></button>
     <button class="nav-a" id="logout" hidden></button>
+    </div>
   </nav>
   <main><div class="content">
     <div id="banner"></div>
@@ -397,6 +446,10 @@
 <div class="menu" id="menu" role="menu" hidden></div>
 <div class="toasts" id="toasts"></div>
 
+<dialog id="palette" aria-label="Go to">
+  <input id="pal-q" type="search" placeholder="Go to a view, a stack or an action" aria-label="Go to" autocomplete="off">
+  <div id="pal-list" role="listbox" aria-label="Results"></div>
+</dialog>
 <dialog id="dlg">
   <div class="dlg-head"><h3 id="dlg-title"></h3><button class="icon-btn" id="dlg-x" aria-label="Close">✕</button></div>
   <div class="dlg-body" id="dlg-body"></div>
@@ -490,6 +543,11 @@ function stackState(s) {
   return s.containers.length && s.containers.every((c) => c.state === 'running') ? 'run' : 'part';
 }
 const STATE_LABEL = { run: 'Running', part: 'Not every container runs', stop: 'Stopped', none: 'Not deployed' };
+const STATE_TAG = { run: ['t-ok', 'Running'], part: ['t-warn', 'Partly running'], stop: ['t-idle', 'Stopped'], none: ['t-idle', 'Not deployed'] };
+function stateTag(s) {   // the state in words beside the name: the coloured edge and dots alone say it only by colour
+  const state = stackState(s);
+  return `<span class="tag ${STATE_TAG[state][0]}" title="${STATE_LABEL[state]}">${STATE_TAG[state][1]}</span>`;
+}
 const dotClass = (state) => (state === 'running' ? 'd-ok' : state === 'exited' || state === 'dead' ? 'd-bad' : 'd-idle');
 
 function fmtBytes(n) {
@@ -605,8 +663,18 @@ window.addEventListener('hashchange', () => {
     return;
   }
   DIRTY = false;
-  render();
+  swapView();
 });
+function focusHeading() {
+  const h = $('view').querySelector('h1');
+  if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+}
+// a new view: a short cross-fade where the browser has it (not with reduced motion), then the focus on its heading
+function swapView() {
+  const swap = () => { render(); focusHeading(); };
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
+  else swap();
+}
 window.addEventListener('beforeunload', (e) => { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
 
 function render() {
@@ -615,10 +683,12 @@ function render() {
   ROUTE = parseHash();
   if (ROUTE.view !== 'logs') stopLogStream();
   closeMenu();
+  closeMore();
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === (ROUTE.view === 'detail' ? 'stacks' : ROUTE.view);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  $('nav-more').classList.toggle('here', !!$('nav-more-list').querySelector('[aria-current]'));
   renderBanner();
   ({ stacks: viewStacks, detail: viewDetail, images: viewImages, settings: viewSettings, containers: viewContainers, resources: viewResources, health: viewHealth, links: viewLinks, activity: viewActivity, logs: viewLogs,
      networks: viewNetworks, volumes: viewVolumes, secrets: viewSecrets })[ROUTE.view]();
@@ -996,7 +1066,7 @@ function viewStacks() {
         <button class="icon-btn" id="reload" title="Reload the list" aria-label="Reload the list">${icon('refresh')}</button>
       </div>
     </div>
-    <div class="chips" id="chips" role="toolbar" aria-label="Show"></div>
+    <div class="chips tiles" id="chips" role="toolbar" aria-label="Show"></div>
     <div class="table stacks" id="table"></div>
     <div id="selbar"></div>`;
   $('q').addEventListener('input', (e) => { QUERY = e.target.value; renderTable(); });
@@ -1004,9 +1074,10 @@ function viewStacks() {
   $('add').addEventListener('click', showAdd);
   $('check-updates').addEventListener('click', () => checkUpdates($('check-updates')));
   renderTable();
+  if (PENDING_CLICK) { const id = PENDING_CLICK; PENDING_CLICK = ''; $(id)?.click(); }   // an action of the palette
 }
 
-function driftCell(s) {
+function driftCell(s, detail = false) {
   if (!s.stack) return '<span class="muted small">—</span>';
   const d = DRIFT[s.name]?.state;
   if (d === 'same') return '<span class="tag t-ok">Matches</span>';
@@ -1014,7 +1085,8 @@ function driftCell(s) {
     const title = DRIFT[s.name].changes.map((c) => `${c.file}: +${c.added} −${c.removed}`).join('\n');
     return `<button class="tag t-warn" data-act="diff" data-name="${esc(s.name)}" title="${esc(`${title}\n(click: the full diff)`)}">Differs</button>`;
   }
-  if (d === 'unknown') return '<span class="tag t-idle" title="Not known: no record of the last deploy (the next Update makes one)">Unknown</span>';
+  if (d === 'unknown') return detail ? '<span class="muted">Not known yet: the next <i>Update</i> records it</span>'
+    : '<span class="muted small" title="Not known: no record of the last deploy (the next Update makes one)">—</span>';
   return `<span class="muted small">${DRIFT_LOADED ? '—' : '…'}</span>`;
 }
 function imageCell(name) {
@@ -1063,7 +1135,7 @@ function stackRow(s) {
   return `<div class="tr${SELECTED.has(s.name) ? ' selected' : ''}" data-row="${n}">
     <span class="c-sel">${s.stack && !s.protected ? `<input type="checkbox" data-sel="${n}" aria-label="Select ${n}" ${SELECTED.has(s.name) ? 'checked' : ''}>` : ''}</span>
     <span class="c-state"><span class="state s-${state}" title="${STATE_LABEL[state]}">${icon('stacks')}</span></span>
-    <span class="c-name"><a class="name" href="#/stacks/${n}/summary">${n}</a><span class="files">${esc(s.compose)}</span></span>
+    <span class="c-name"><span class="c-line"><a class="name" href="#/stacks/${n}/summary">${n}</a>${stateTag(s)}</span><span class="files">${esc(s.compose)}</span></span>
     <span class="c-cont">${conts}</span>
     <span class="c-mem">${memCell(s)}</span>
     <span class="c-drift">${driftCell(s)}</span>
@@ -1075,8 +1147,7 @@ function stackRow(s) {
 function renderTable() {
   if (ROUTE.view !== 'stacks' || !$('table')) return;
   $('stacks-sub').textContent = LOAD_ERROR ? 'The stacks could not be read.'
-    : 'The compose stacks of this host (STACKS_DIR), run with podman-compose. An update sends these files.'
-      + (INFO.hideUndeployed ? ' Folders without containers are not listed.' : '');
+    : 'Your compose stacks, run with podman-compose.' + (INFO.hideUndeployed ? ' Folders without containers are hidden.' : '');
   $('chips').innerHTML = FILTERS.map(([k, label, f]) => {
     const n = listedStacks().filter(f).length;
     if (k !== 'all' && !n && FILTER !== k) return '';
@@ -1219,7 +1290,7 @@ function tabSummary(name) {
     <section class="panel"><h2>Details</h2>
       <dl class="kv">
         <dt>Runs with</dt><dd>${st ? `podman-compose project ${esc(name)}` : 'Not deployed yet'}</dd>
-        <dt>Compared with deployed</dt><dd>${driftCell(s)}</dd>
+        <dt>Compared with deployed</dt><dd>${driftCell(s, true)}</dd>
         <dt>Compose file</dt><dd><code>${esc(s.compose)}</code></dd>
         <dt>Env file</dt><dd><code>${esc(s.env)}</code></dd>
         <dt>Last image check</dt><dd>${UPDATES.checkedAt ? esc(new Date(UPDATES.checkedAt).toLocaleString()) : 'Not checked yet'}</dd>
@@ -1929,7 +2000,7 @@ async function viewLinks() {
   if (!$('ln-body')) {
     $('view').innerHTML = `
       <div class="page-head">
-        <div><h1>Links</h1><p class="sub">The web pages of this host: every published TCP port of a running container, by stack. <i>Edit</i> hides what is no web page; <i>Add link</i> adds what the ports do not show.</p></div>
+        <div><h1>Links</h1><p class="sub">The web pages of this host, by stack. <i>Edit</i> hides one, <i>Add link</i> adds one.</p></div>
         <div class="head-actions">
           <label class="search" id="ln-search">${icon('search')}<input id="ln-q" type="search" placeholder="Search links" aria-label="Search the links (Enter opens the first)" autocomplete="off" spellcheck="false" value="${esc(LINKS_QUERY)}"></label>
           <button id="ln-edit" aria-pressed="${LINKS_EDIT}">${icon('edit')}<span>Edit</span></button>
@@ -2009,7 +2080,7 @@ function portLinks(c) {
 async function viewContainers() {
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Containers</h1><p class="sub">Every container on this host. A container of a stack is removed with its stack; this page itself is protected.</p></div>
+      <div><h1>Containers</h1><p class="sub">Every container on this host.</p></div>
       <div class="head-actions">
         <label class="search">${icon('search')}<input id="cq" type="search" placeholder="Search containers and images" value="${esc(CQUERY)}" autocomplete="off" aria-label="Search"></label>
         <button class="icon-btn" id="c-reload" title="Reload" aria-label="Reload">${icon('refresh')}</button>
@@ -2160,7 +2231,7 @@ async function viewLogs() {
   const current = ROUTE.container;
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Logs</h1><p class="sub">What a container writes (stdout and stderr), with the time. <i>Follow</i> shows new lines as they come.</p></div>
+      <div><h1>Logs</h1><p class="sub">What a container writes; <i>Follow</i> shows it live.</p></div>
       <div class="head-actions">
         <select id="lg-c" aria-label="Container"><option>Loading…</option></select>
         <select id="lg-n" aria-label="Lines">${[200, 500, 2000].map((n) => `<option value="${n}">${n} lines</option>`).join('')}</select>
@@ -2312,7 +2383,7 @@ function confirmRemove(what, name, path, body, reload) {
 }
 
 async function viewNetworks() {
-  resPage('Networks', 'Podman networks. Protected networks (<code>podman</code> and STACK_UI_PROTECTED_NETWORKS) and networks in use cannot be removed.', 'Create network');
+  resPage('Networks', 'Podman networks. A protected one or one in use cannot be removed.', 'Create network');
   $('res-add').addEventListener('click', () => {
     openDialog('Create network', `<div id="dlg-err"></div>
       <label class="field"><span>Name</span><input type="text" id="nw-name" autocomplete="off" spellcheck="false"></label>
@@ -2335,7 +2406,7 @@ async function viewNetworks() {
 }
 
 async function viewVolumes() {
-  resPage('Volumes', 'Podman volumes (most stacks here use host directories instead). A volume in use cannot be removed.', 'Create volume');
+  resPage('Volumes', 'Podman volumes. One in use cannot be removed.', 'Create volume');
   $('res-add').addEventListener('click', () => {
     openDialog('Create volume', `<div id="dlg-err"></div>
       <label class="field"><span>Name</span><input type="text" id="vl-name" autocomplete="off" spellcheck="false"></label>`,
@@ -2416,7 +2487,7 @@ function secretDialog(name = '', usedBy = []) {
 }
 
 async function viewSecrets() {
-  resPage('Secrets', 'Podman secrets. A compose file uses one with <code>secrets: {name: {external: true}}</code>; the container reads it under <code>/run/secrets/</code>. Values are never shown.', 'Create secret');
+  resPage('Secrets', 'Podman secrets for a compose file\'s <code>secrets:</code>. Values are never shown.', 'Create secret');
   $('res-add').addEventListener('click', () => secretDialog());
   const d = await resLoad('secrets', '/api/secrets');
   if (!d) return;
@@ -2438,8 +2509,7 @@ async function viewSecrets() {
 function viewImages() {
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Images</h1><p class="sub">The images on this host. Tick the ones no container uses to remove several at once;
-        <i>Select untagged</i> ticks the old images that pulls leave behind.</p></div>
+      <div><h1>Images</h1><p class="sub">The images on this host. Tick unused ones to remove them.</p></div>
       <div class="head-actions">
         <button id="img-pull" ${INFO.podman ? '' : 'hidden'}>${icon('plus')}<span>Pull image</span></button>
         <button id="img-check">${icon('update')}<span>Check for updates</span></button>
@@ -2629,12 +2699,29 @@ function fmtUptime(s) {
 function viewHealth() {
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Health</h1><p class="sub">The Pi in one place: temperature, load, memory, disks and what Podman holds. Yellow or red means look at it.</p></div>
+      <div><h1>Health</h1><p class="sub">Temperature, load, memory, disks and Podman. Yellow or red: look at it.</p></div>
       <div class="head-actions"><button class="icon-btn" id="hl-reload" title="Reload" aria-label="Reload">${icon('refresh')}</button></div>
     </div>
     <div id="hl-body"><p class="muted pad">Loading…</p></div>`;
   $('hl-reload').addEventListener('click', loadResources);
   renderHealth();
+}
+// the four numbers to read first, as tiles; what this host cannot read says so
+function healthTiles(h, host) {
+  const na = 'not available here';
+  const level = (tag) => (tag === 't-bad' ? 'bad' : tag === 't-warn' ? 'warn' : 'ok');
+  const tile = (label, value, sub, tag, pct) => `<div class="tile" data-level="${level(tag)}"><span class="tile-k">${label}</span>`
+    + `<b class="tile-v">${value}</b><span class="tile-s">${sub}</span>${pct == null ? '' : usageBar(pct, 100, BAR_CLASS[tag || 't-ok'])}</div>`;
+  const t = h.temperature; const l = h.load;
+  const disk = (h.disks || []).find((d) => d.path === '/') || (h.disks || [])[0];
+  const memTagOf = host && host.memTotal ? memClass(host.memUsed, host.memTotal) : '';
+  return `<div class="hl-tiles">${[
+    t ? tile('Temperature', `${t.celsius.toFixed(1)} °C`, 'slows down at 80 °C', LEVEL_TAG[t.level], t.celsius) : tile('Temperature', '—', na, ''),
+    l ? tile('Load', l.one.toFixed(2), `1 min, of ${plural(l.cpus, 'core')}`, LEVEL_TAG[l.level], 100 * l.one / (l.cpus || 1)) : tile('Load', '—', na, ''),
+    host && host.memTotal ? tile('Memory', `${Math.round(100 * host.memUsed / host.memTotal)} %`, `${fmtMem(host.memUsed)} of ${fmtMem(host.memTotal)}`, memTagOf, 100 * host.memUsed / host.memTotal)
+      : tile('Memory', '—', na, ''),
+    disk ? tile('Disk', `${disk.percent.toFixed(1)} %`, `${esc(disk.path)}: ${fmtMem(disk.free)} free`, LEVEL_TAG[disk.level], disk.percent) : tile('Disk', '—', na, ''),
+  ].join('')}</div>`;
 }
 function renderHealth() {
   if (ROUTE.view !== 'health' || !$('hl-body') || !HEALTH) return;
@@ -2644,15 +2731,11 @@ function renderHealth() {
   const tagOf = (level) => (LEVEL_TAG[level] ? `tag ${LEVEL_TAG[level]}` : '');
   const na = '<span class="muted">not available here</span>';
   const rows = [];
-  rows.push(['Temperature', h.temperature
-    ? `${usageBar(h.temperature.celsius, 100, barOf(h.temperature.level))} <span class="${tagOf(h.temperature.level)}">${h.temperature.celsius.toFixed(1)} °C</span> <span class="muted small">(slows down at 80 °C)</span>` : na]);
   rows.push(['Power', !h.power ? na : h.power.level === 'ok'
     ? '<span class="tag t-ok">OK</span> <span class="muted small">no under-voltage or throttling since boot</span>'
     : `<span class="${tagOf(h.power.level)}">${h.power.level === 'bad' ? 'Problem' : 'Dipped'}</span> ${powerLines(h.power).map((l) => `<div class="small">${esc(l)}</div>`).join('')}`]);
-  rows.push(['Load', h.load
-    ? `<span class="${tagOf(h.load.level)}">${h.load.one.toFixed(2)}</span> <span class="muted small">1 min · ${h.load.five.toFixed(2)} 5 min · ${h.load.fifteen.toFixed(2)} 15 min · ${h.load.cpus} cores</span>` : na]);
+  if (h.load) rows.push(['Load', `<span class="muted small">${h.load.one.toFixed(2)} 1 min · ${h.load.five.toFixed(2)} 5 min · ${h.load.fifteen.toFixed(2)} 15 min</span>`]);
   if (host) {
-    rows.push(['Memory', `${usageBar(host.memUsed, host.memTotal, BAR_CLASS[memClass(host.memUsed, host.memTotal)])} ${fmtMem(host.memUsed)} / ${fmtMem(host.memTotal)}`]);
     rows.push(['CPU', `${usageBar(host.cpu || 0, 100, 'b-idle')} ${fmtCpu(host.cpu)} of ${host.cpus} cores`]);
   }
   const near = nearLimit();
@@ -2671,7 +2754,7 @@ function renderHealth() {
       <dt>Restart loops</dt><dd>${(p.looping || []).length ? p.looping.map((l) => `<div><span class="tag t-bad">Restart loop</span> <b>${esc(l.name)}</b>${l.oom ? ' <span class="tag t-bad">Out of memory</span>' : ''} <span class="muted small">${plural(l.restarts, 'restart')}, ${loopWindowText()}: ${l.oom ? 'it reached its memory limit, raise its mem_limit in the env file' : 'see its Logs'}</span></div>`).join('')
         : '<span class="muted small">none: no container keeps restarting</span>'}</dd>
       <dt>Images</dt><dd>${p.images.count} · ${fmtMem(p.images.size)}</dd></dl>`;
-  $('hl-body').innerHTML = `<section class="panel"><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>
+  $('hl-body').innerHTML = `${healthTiles(h, host)}<section class="panel"><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>
     <h2 class="sec-title">Disks</h2>${disks}
     <h2 class="sec-title">Podman</h2><section class="panel">${podman}</section>`;
 }
@@ -2709,7 +2792,7 @@ function activityRows(list) {
 function viewActivity() {
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Activity</h1><p class="sub">What changed (from the page, a script or the daily check), what happened to the containers, also while no page was open, and every sign-in to the page (from which address). The newest 2000 entries are kept.</p></div>
+      <div><h1>Activity</h1><p class="sub">Every change, warning and sign-in; the newest 2000 are kept.</p></div>
       <div class="head-actions"><button class="icon-btn" id="act-reload" title="Reload" aria-label="Reload">${icon('refresh')}</button></div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
@@ -2754,7 +2837,7 @@ async function loadStackActivity(name) {
 function viewResources() {
   $('view').innerHTML = `
     <div class="page-head">
-      <div><h1>Resources</h1><p class="sub">CPU and memory of the running containers, the largest memory use first. CPU is a share of the whole host: every core together is 100 %.</p></div>
+      <div><h1>Resources</h1><p class="sub">CPU and memory of the running containers. All cores together are 100 % CPU.</p></div>
       <div class="head-actions"><button class="icon-btn" id="res-reload" title="Reload" aria-label="Reload">${icon('refresh')}</button></div>
     </div>
     <div id="res-body"><p class="muted pad">Loading…</p></div>`;
@@ -2942,13 +3025,68 @@ async function loadSchedule() {
   }));
 }
 
-// ---------- start ----------
-document.querySelector('[data-nav="stacks"]').innerHTML = `${icon('stacks')}<span>Stacks</span>`;
-document.querySelector('[data-nav="images"]').innerHTML = `${icon('images')}<span>Images</span>`;
-document.querySelector('[data-nav="settings"]').innerHTML = `${icon('settings')}<span>Settings</span>`;
-for (const [k, label] of [['links', 'Links'], ['containers', 'Containers'], ['resources', 'Resources'], ['health', 'Health'], ['activity', 'Activity'], ['logs', 'Logs'], ['networks', 'Networks'], ['volumes', 'Volumes'], ['secrets', 'Secrets']]) {
-  document.querySelector(`[data-nav="${k}"]`).innerHTML = `${icon(k)}<span>${label}</span>`;
+// ---------- the command palette (Ctrl+K / ⌘K): a view, a stack or an action by typing ----------
+const NAV_VIEWS = [['stacks', 'Stacks'], ['links', 'Links'], ['containers', 'Containers'], ['health', 'Health'], ['resources', 'Resources'],
+  ['activity', 'Activity'], ['images', 'Images'], ['logs', 'Logs'], ['networks', 'Networks'], ['volumes', 'Volumes'], ['secrets', 'Secrets'], ['settings', 'Settings']];
+const PALETTE_ACTIONS = [['Check for updates', 'check-updates'], ['Add stack', 'add']];
+let PENDING_CLICK = '';   // a button of the Stacks view to press once it is drawn
+let PAL = { items: [], sel: 0 };
+function paletteItems(q) {
+  const query = q.trim().toLowerCase();
+  const all = [
+    ...NAV_VIEWS.map(([k, label]) => ({ label, kind: 'View', hash: `#/${k}` })),
+    ...STACKS.map((st) => ({ label: st.name, kind: 'Stack', hash: `#/stacks/${enc(st.name)}/summary` })),
+    ...PALETTE_ACTIONS.map(([label, run]) => ({ label, kind: 'Action', run })),
+  ];
+  return query ? all.filter((i) => i.label.toLowerCase().includes(query)) : all;
 }
+function renderPalette() {
+  PAL.items = paletteItems($('pal-q').value).slice(0, 40);
+  PAL.sel = Math.min(PAL.sel, Math.max(0, PAL.items.length - 1));
+  $('pal-list').innerHTML = PAL.items.length ? PAL.items.map((i, k) => `<button class="pal-item" role="option" data-pal="${k}" aria-selected="${k === PAL.sel}">`
+    + `<span>${esc(i.label)}</span><small>${i.kind}</small></button>`).join('') : '<p class="muted small pad">Nothing matches.</p>';
+  $('pal-list').querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+function openPalette() {
+  if ($('palette').open) return;
+  $('pal-q').value = ''; PAL.sel = 0; renderPalette();
+  $('palette').showModal(); $('pal-q').focus();
+}
+function runPalette(i) {
+  $('palette').close();
+  if (!i) return;
+  if (i.hash) { go(i.hash); return; }
+  if (i.run === 'add') { showAdd(); return; }
+  PENDING_CLICK = i.run;
+  if (ROUTE.view === 'stacks') { viewStacks(); } else go('#/stacks');
+}
+$('pal-q').addEventListener('input', () => { PAL.sel = 0; renderPalette(); });
+$('pal-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    PAL.sel = (PAL.sel + (e.key === 'ArrowDown' ? 1 : -1) + PAL.items.length) % Math.max(1, PAL.items.length);
+    renderPalette();
+  } else if (e.key === 'Enter') { e.preventDefault(); runPalette(PAL.items[PAL.sel]); }
+});
+$('pal-list').addEventListener('click', (e) => { const b = e.target.closest('[data-pal]'); if (b) runPalette(PAL.items[+b.dataset.pal]); });
+$('palette').addEventListener('click', (e) => { if (e.target === $('palette')) $('palette').close(); });   // a click beside it
+document.addEventListener('keydown', (e) => {
+  if (e.key && e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openPalette(); }
+});
+
+// ---------- the phone menu's More sheet ----------
+function closeMore() { $('nav-more').setAttribute('aria-expanded', 'false'); document.querySelector('.side').classList.remove('open'); }
+$('nav-more').addEventListener('click', () => {
+  const open = !document.querySelector('.side').classList.contains('open');
+  document.querySelector('.side').classList.toggle('open', open);
+  $('nav-more').setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.side')) closeMore(); });
+
+// ---------- start ----------
+for (const [k, label] of NAV_VIEWS) document.querySelector(`[data-nav="${k}"]`).innerHTML = `${icon(k)}<span>${label}</span>`;
+$('nav-more').innerHTML = `${icon('more', 'fill')}<span>More</span>`;
 $('theme').innerHTML = `${icon('theme')}<span>Theme</span>`;
 $('logout').innerHTML = `${icon('logout')}<span>Sign out</span>`;
 if (AUTH) {

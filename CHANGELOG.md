@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- *A fresher look.* Rounder cards with a soft shadow, names and headings in the normal typeface (code, files and images
+  stay in the fixed-width one), shorter view descriptions, the stacks summary as tiles, and a short cross-fade between
+  views (not with reduced motion).
+- *Phone menu.* On a phone (upright or on its side) the menu is a bar at the bottom: Stacks, Links, Containers,
+  Health, and *More* for the rest. The side menu on a computer is more compact, so Settings and Theme fit.
+- *Go to* (Ctrl+K / ⌘K): a view, a stack, *Check for updates* or *Add stack* by typing.
+- The stacks list says each stack's state in words beside its name; its actions stay in sight when the list scrolls
+  sideways, and at 1024 px it no longer has to. *Deployed* without a record is a dash with the reason on hover (it was
+  a grey *Unknown*). A stack's containers become cards below 1000 px.
+- *Health* starts with tiles for temperature, load, memory and the disk.
+- A new view takes the keyboard focus to its heading.
+- *Tests.* The runner no longer stops on a failure text that a Windows console cannot print.
 - *Tests.* `tools/test.py` shows only the FAIL / ERROR blocks of a module that did not pass (the end of the output
   of one that crashed), takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the suite in
   WSL on a temp copy of the checkout.
