@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.20
 
 - *A fresher look.* Rounder cards with a soft shadow, names and headings in the normal typeface (code, files and images
   stay in the fixed-width one), shorter view descriptions, the stacks summary as tiles, and a short cross-fade between
