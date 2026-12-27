@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Security: the copy kept in a stack's `.history` folder is never written through a link. A container that mounts its stack's
   folder could plant a link at the copy's guessable name, or swap the folder for a link, and make the page write elsewhere.
