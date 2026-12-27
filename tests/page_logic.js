@@ -405,6 +405,20 @@ check('the health tiles: temperature, load, memory and disk, each with its level
   if (!none.includes('not available here')) throw new Error('what cannot be read says so');
 });
 
+check('the editor colours yaml and env, and never lets the text become HTML', () => {
+  const hl = (t, yaml) => page(`highlight(${JSON.stringify(t)}, ${yaml})`);
+  if (!hl('services:', true).includes('<span class="h-key">services</span>')) throw new Error('a key');
+  if (!hl('  # note', true).includes('class="h-com"')) throw new Error('a comment');
+  if (!hl('TZ=UTC', false).includes('<span class="h-key">TZ</span>')) throw new Error('an env name');
+  const bad = hl('a: "<img src=x>"  # <b>', true);
+  if (bad.includes('<img') || bad.includes('<b>')) throw new Error(bad);
+});
+
+check('a column with nothing in any row is left out', () => {
+  eq(page(`emptyColumns(['<span class="muted small">—</span>'], ['<span class="tag t-ok">Matches</span>'])`), ['no-mem']);
+  eq(page(`emptyColumns(['<span>12 MB</span>'], ['<span class="muted small" title="x">—</span>'])`), ['no-drift']);
+});
+
 (async () => {
   console.log(failed ? `FAILED ${failed} of ${ran}` : `OK ${ran}`);
   process.exit(failed ? 1 : 0);

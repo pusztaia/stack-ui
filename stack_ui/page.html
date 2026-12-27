@@ -71,7 +71,12 @@
   .side .grow { flex: 1; }
   .ver { text-align: center; font: var(--fs-xs) var(--mono); color: var(--faint); padding: 2px 0 4px; }
   .side button.nav-a { border: 0; background: transparent; font: 500 var(--fs-xs) var(--sans); cursor: pointer; width: 100%; }
-  .nav-more-list { display: contents; }   /* a desktop: the rest of the menu, in line; a phone: the More sheet */
+  .nav-more-list { display: contents; }
+  .nav-sep { border: 0; border-top: 1px solid var(--line); margin: 3px 10px; flex: none; }
+  .side .go-more { display: none; }   /* Go to: on top on a desktop, in the More sheet on a phone */
+  @media (max-height: 900px) and (min-width: 761px) { .side { gap: 0; } .side .nav-a { padding-top: 4px; padding-bottom: 4px; gap: 1px; } .side .brand { margin-bottom: 4px; } }
+  .skip { position: absolute; left: -9999px; z-index: 60; padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .skip:focus { left: 8px; top: 8px; }   /* a desktop: the rest of the menu, in line; a phone: the More sheet */
   #nav-more { display: none; }
   main { padding: 22px 28px 96px; min-width: 0; }
   .content { max-width: 1240px; margin: 0 auto; }
@@ -130,14 +135,17 @@
 
   /* tables */
   .table { border: 1px solid var(--line); border-radius: var(--r-lg); overflow-x: auto; overflow-y: hidden; background: var(--panel); box-shadow: var(--elev); }
-  .tr { display: grid; grid-template-columns: 36px 34px minmax(150px, 1.3fr) minmax(150px, 1.7fr) 130px 104px 140px 124px;
+  .tr { display: grid; grid-template-columns: 36px 34px minmax(150px, 1.3fr) minmax(150px, 1.7fr) var(--w-mem, 130px) var(--w-drift, 104px) 140px 124px;
         gap: 10px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--line-soft); }
   .tr:first-child { border-top: 0; }
+  @media (min-width: 901px) {
+    .stacks.no-mem { --w-mem: 0px; } .stacks.no-drift { --w-drift: 0px; }
+    .stacks.no-mem .th > :nth-child(5), .stacks.no-mem .c-mem, .stacks.no-drift .th > :nth-child(6), .stacks.no-drift .c-drift { visibility: hidden; overflow: hidden; }
+  }
   .stacks .tr { background: var(--panel); }   /* opaque: the sticky actions cell takes the row's background */
   .tr.th { font: 600 var(--fs-sm) var(--sans); color: var(--muted);
            padding-top: 8px; padding-bottom: 8px; background: var(--code); }
   /* status edge: the row's state runs down its left side (a row that holds a state icon or lamp) */
-  .tr:has(.s-run), .tr:has(.d-ok) { box-shadow: inset 3px 0 0 var(--ok); }
   .tr:has(.s-part) { box-shadow: inset 3px 0 0 var(--warn); }
   .tr:has(.s-stop), .tr:has(.d-idle) { box-shadow: inset 3px 0 0 var(--idle); }
   .tr:has(.d-bad) { box-shadow: inset 3px 0 0 var(--bad); }
@@ -188,6 +196,8 @@
   .b-ok > i { background: var(--ok); } .b-warn > i { background: var(--warn); } .b-bad > i { background: var(--bad); } .b-idle > i { background: var(--idle); }
   .muted { color: var(--muted); } .small { font-size: var(--fs-md); } .pad { padding: 18px 2px; }
   .empty { padding: 28px 18px; text-align: center; color: var(--muted); }
+  .empty.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--elev); }
+  .empty.card > svg.ic { width: 28px; height: 28px; color: var(--faint); } .empty.card p { margin: 8px 0 12px; }
   .sec-title { margin: 22px 0 8px; font: 600 var(--fs-body)/1.3 var(--sans); color: var(--text); }
   a.tag { text-decoration: none; }
   .table .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
@@ -227,6 +237,15 @@
   textarea { display: block; width: 100%; min-height: 46vh; resize: vertical; background: var(--code); color: var(--text); border: 0;
              padding: 12px; tab-size: 2; font: var(--fs-md)/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; }
   textarea.short { min-height: 24vh; }
+  .code { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .code-text { position: relative; min-width: 0; }
+  pre.gutter, pre.hl { border: 0; border-radius: 0; margin: 0; max-height: none; overflow: hidden; line-height: 1.55; tab-size: 2; white-space: pre; }
+  pre.gutter { padding: 12px 8px; text-align: right; color: var(--muted); border-right: 1px solid var(--line); user-select: none; contain: size; min-width: 3.2em; }
+  pre.hl { position: absolute; inset: 0; padding: 12px; pointer-events: none; }
+  .code-text textarea { position: relative; white-space: pre; overflow-wrap: normal; overflow: auto; }
+  .code-text.on textarea { background: transparent; color: transparent; caret-color: var(--text); }
+  .code-text:not(.on) pre.hl { display: none; }
+  .h-key { color: var(--accent); } .h-str { color: var(--ok); } .h-num { color: var(--warn); } .h-com { color: var(--muted); font-style: italic; }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
   .hist { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
   .hist-list { display: grid; gap: 4px; max-height: 64vh; overflow: auto; }
@@ -275,7 +294,12 @@
   .runs .tr { grid-template-columns: 170px 90px 1fr; }
   .acts .tr { grid-template-columns: 160px minmax(130px, 1fr) minmax(140px, 1.2fr) 120px 80px minmax(160px, 2fr); }
   .acts .tr > span { min-width: 0; overflow-wrap: anywhere; }
-  .settings-panel { max-width: 820px; }
+  .settings-panel { max-width: 820px; break-inside: avoid; }
+  @media (min-width: 1300px) { .settings-grid { columns: 2; column-gap: 14px; } }
+  details.more-about { margin: 0 0 8px; } details.more-about summary { cursor: pointer; color: var(--muted); font-size: var(--fs-base); }
+  input.switch { appearance: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--line); position: relative; cursor: pointer; border: 0; padding: 0; }
+  input.switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .12s; }
+  input.switch:checked { background: var(--accent); } input.switch:checked::before { transform: translateX(18px); }
   .ok-note { padding: 8px 12px; border-radius: var(--r); background: var(--ok-soft); color: var(--ok); margin-bottom: 10px; box-shadow: inset 3px 0 0 var(--ok); }
   .bad-note { padding: 8px 12px; border-radius: var(--r); background: var(--bad-soft); color: var(--bad); margin-bottom: 10px; box-shadow: inset 3px 0 0 var(--bad); }
   .warn-note { padding: 8px 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); margin-bottom: 10px; box-shadow: inset 3px 0 0 var(--warn); }
@@ -305,7 +329,7 @@
 
   /* logs, networks, volumes, secrets */
   .head-actions select { width: auto; }
-  pre.logs { max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: var(--fs-md); }
+  pre.logs { min-height: 45vh; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: var(--fs-md); }
   pre.logs .ln:hover { background: var(--hover); }
   pre.logs .ln { display: block; min-height: 1.4em; }
   pre.logs .ln.err { color: var(--bad); }
@@ -316,6 +340,7 @@
   .bk { margin-left: 6px; vertical-align: 1px; }
   /* fixed tracks: every row is a grid of its own, so a column sized by its content would not line up */
   .ctab .tr { grid-template-columns: minmax(150px, 1.2fr) minmax(170px, 1.4fr) 160px minmax(110px, 1fr) minmax(170px, 350px); }   /* narrower: the buttons wrap */
+  .ctab .c-name .tag { align-self: flex-start; justify-self: start; width: fit-content; }
   .ctab .ct { flex-wrap: wrap; row-gap: 2px; }          /* a health tag that does not fit goes under the state */
   .ctab .r { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }   /* a larger font wraps, never cuts */
   #ln-body { columns: 17rem; column-gap: 14px; }
@@ -358,7 +383,9 @@
   }
   /* a stack's containers: cards before the table runs out of room (its buttons wrapped, its last column was cut) */
   @media (max-width: 1000px) {
-    .conts .th { display: none; }
+    .conts .th, .ctab .th { display: none; }
+    .ctab .tr { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .ctab .r { justify-content: flex-start; } .ctab .ports.none { display: none; }
     .conts .tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kname kact" "kimg kimg" "kstat kupd" "kcpu kmem"; gap: 4px 10px; }
     .k-name { grid-area: kname; } .k-img { grid-area: kimg; } .k-stat { grid-area: kstat; } .k-upd { grid-area: kupd; } .k-act { grid-area: kact; }
     .k-cpu { grid-area: kcpu; } .k-mem { grid-area: kmem; justify-self: end; }
@@ -367,9 +394,12 @@
   /* a finger: icon buttons of 44 px */
   @media (pointer: coarse) {
     button.icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+    input.switch { width: 52px; height: 30px; border-radius: 15px; } input.switch::before { width: 24px; height: 24px; } input.switch:checked::before { transform: translateX(22px); }
   }
   @media (max-width: 760px) {
     #ln-search { width: 100%; }
+    pre.logs { min-height: 52vh; }
+    .head-actions #lg-c { flex: 1 1 55%; width: auto; min-width: 0; } .head-actions #lg-n { flex: 0 0 auto; width: auto; }
     #hostbar { justify-content: flex-start; gap: 4px 14px; }
     #hostbar .hl-chips { display: none; }
     main { padding: 16px 16px 96px; }
@@ -383,7 +413,6 @@
     .hist { grid-template-columns: 1fr; }
     .res .tr { grid-template-columns: minmax(0, 1fr) auto; }
     .usage .tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .ctab .tr { grid-template-columns: minmax(0, 1fr); gap: 4px; }
     .acts .tr { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
     .acts .tr > .a-msg { grid-column: 1 / -1; }
     dl.kv { grid-template-columns: 1fr; gap: 2px; } dl.kv dd { margin-bottom: 8px; }
@@ -394,7 +423,8 @@
     .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; height: auto; flex-direction: row; align-items: stretch;
             gap: 2px; padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
             border-right: 0; border-top: 1px solid var(--line); overflow: visible; }
-    .brand, .side .grow, .ver { display: none; }
+    .brand, .side .grow, .ver, .side .nav-sep, .side .go-top { display: none; }
+    .side .go-more { display: flex; }
     .nav-a, .side button.nav-a { flex: 1 1 0; min-width: 0; min-height: 48px; justify-content: center; padding: 4px 2px; width: auto; }
     .nav-a[aria-current="page"]::after { left: 30%; right: 30%; top: -4px; bottom: auto; width: auto; height: 2px; border-radius: 0 0 2px 2px; }
     #nav-more { display: flex; }
@@ -411,19 +441,24 @@
 </style>
 </head>
 <body>
+<a class="skip" id="skip" href="#">Skip to content</a>
 <div class="app">
   <nav class="side" aria-label="Main">
     <div class="brand" title="Stack UI"><img src="/icon.svg" alt=""></div>
+    <button class="nav-a go-top" id="go-to" title="Go to (Ctrl+K)"></button>
     <a class="nav-a" href="#/stacks" data-nav="stacks"></a>
     <a class="nav-a" href="#/links" data-nav="links"></a>
     <a class="nav-a" href="#/containers" data-nav="containers"></a>
+    <hr class="nav-sep">
     <a class="nav-a" href="#/health" data-nav="health"></a>
     <button class="nav-a" id="nav-more" aria-expanded="false" aria-controls="nav-more-list"></button>
     <div class="nav-more-list" id="nav-more-list">
+    <button class="nav-a go-more" data-press="go-to"></button>
     <a class="nav-a" href="#/resources" data-nav="resources"></a>
     <a class="nav-a" href="#/activity" data-nav="activity"></a>
-    <a class="nav-a" href="#/images" data-nav="images"></a>
     <a class="nav-a" href="#/logs" data-nav="logs"></a>
+    <hr class="nav-sep">
+    <a class="nav-a" href="#/images" data-nav="images"></a>
     <a class="nav-a" href="#/networks" data-nav="networks"></a>
     <a class="nav-a" href="#/volumes" data-nav="volumes"></a>
     <a class="nav-a" href="#/secrets" data-nav="secrets"></a>
@@ -620,7 +655,7 @@ function openMenu(anchor, items) {
 }
 const closeMenu = () => { $('menu').hidden = true; };
 document.addEventListener('click', (e) => {
-  if (!$('menu').hidden && !e.target.closest('#menu') && !e.target.closest('[data-act="more"], [data-im]')) closeMenu();
+  if (!$('menu').hidden && !e.target.closest('#menu') && !e.target.closest('[data-act="more"], [data-im], [data-cm]')) closeMenu();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 window.addEventListener('resize', closeMenu);
@@ -994,6 +1029,7 @@ function refreshResourceCells() {
       const cell = row.querySelector('.c-mem');
       if (s && cell) cell.innerHTML = memCell(s);
     });
+    markEmptyColumns();
   } else if (ROUTE.view === 'detail' && ROUTE.tab === 'summary' && $('tab')) {
     document.querySelectorAll('#tab .conts .tr[data-container]').forEach((row) => {
       const r = usageOf(row.dataset.container);
@@ -1144,6 +1180,16 @@ function stackRow(s) {
   </div>`;
 }
 
+// the Memory and Deployed columns that say nothing in any row (only dashes) are left out on a wide screen
+function emptyColumns(mem, drift) {
+  const nothing = (cells) => cells.length > 0 && cells.every((c) => />—</.test(c));
+  return [...(nothing(mem) ? ['no-mem'] : []), ...(nothing(drift) ? ['no-drift'] : [])];
+}
+function markEmptyColumns() {   // again when the memory numbers arrive
+  const rows = visibleStacks();
+  const gone = emptyColumns(rows.map(memCell), rows.map((s) => driftCell(s)));
+  for (const c of ['no-mem', 'no-drift']) $('table').classList.toggle(c, gone.includes(c));
+}
 function renderTable() {
   if (ROUTE.view !== 'stacks' || !$('table')) return;
   $('stacks-sub').textContent = LOAD_ERROR ? 'The stacks could not be read.'
@@ -1165,6 +1211,7 @@ function renderTable() {
       : 'No stack yet: put a folder with a compose file into STACKS_DIR, or <i>Add stack</i>.'}</div>`
     : '<div class="empty">No stack matches. <button data-filter="all">Show all</button></div>';
   $('table').innerHTML = head + (rows.length ? rows.map(stackRow).join('') : empty);
+  markEmptyColumns();
   if ($('q') && QUERY && !rows.length) $('table').querySelector('.empty button')?.addEventListener('click', () => { QUERY = ''; $('q').value = ''; });
   const k = [...SELECTED].length;
   $('selbar').innerHTML = k ? `<div class="selbar" role="region" aria-label="Selection"><span><b>${k}</b> selected</span>
@@ -1315,6 +1362,42 @@ function tabSummary(name) {
   });
 }
 
+// ---- the editor's line numbers and colours: the same text drawn behind a see-through textarea ----
+const codeBox = (area) => `<div class="code"><pre class="gutter" aria-hidden="true"></pre><div class="code-text"><pre class="hl" aria-hidden="true"></pre>${area}</div></div>`;
+const HL_MAX = 200000;   // shortcut: a bigger file stays plain (every key stroke redraws it); draw only the lines in view if one is needed
+function highlight(text, yaml) {
+  const span = (cls, t) => `<span class="${cls}">${esc(t)}</span>`;
+  const value = (v) => {
+    const m = /^(.*?)((?:^|\s)#.*)?$/.exec(v);
+    const [body, com] = [m[1], m[2] || ''];
+    const t = body.trim();
+    const cls = /^(".*"|'.*')$/.test(t) ? 'h-str' : /^(-?\d+(\.\d+)?|true|false|null)$/i.test(t) ? 'h-num' : '';
+    return (cls ? span(cls, body) : esc(body)) + (com && span('h-com', com));
+  };
+  return text.split('\n').map((line) => {
+    if (/^\s*#/.test(line)) return span('h-com', line);
+    const m = yaml ? /^(\s*(?:- )?)([^\s#"'][^:#]*)(:)(\s.*|)$/.exec(line) : /^(\s*)([A-Za-z_]\w*)(=)(.*)$/.exec(line);
+    return m ? esc(m[1]) + span('h-key', m[2]) + m[3] + value(m[4]) : value(line);
+  }).join('\n');
+}
+function paintCode(id, yaml) {
+  const area = $(id);
+  if (!area || !area.parentElement) return;
+  const layers = area.parentElement;
+  const gutter = layers.previousElementSibling;
+  const hl = layers.firstElementChild;
+  const scroll = () => { hl.scrollTop = area.scrollTop; hl.scrollLeft = area.scrollLeft; gutter.scrollTop = area.scrollTop; };
+  const paint = () => {
+    const small = area.value.length <= HL_MAX;
+    layers.classList.toggle('on', small);
+    hl.innerHTML = small ? highlight(area.value, yaml) + '\n\n' : '';
+    gutter.textContent = area.value.split('\n').map((_, i) => i + 1).join('\n') + '\n\n';
+    scroll();
+  };
+  area.addEventListener('input', paint);
+  area.addEventListener('scroll', scroll);
+  paint();
+}
 async function tabFiles(name) {
   $('tab').innerHTML = '<p class="muted pad">Loading…</p>';
   let f;
@@ -1338,9 +1421,9 @@ async function tabFiles(name) {
       <button class="primary" data-act="save" data-name="${esc(name)}">${live(name) ? 'Save and update' : 'Save'}</button>
     </div>
     <div id="save-err"></div>
-    <section class="editor"><div class="ed-head">${esc(f.compose)}</div><textarea id="compose-text" spellcheck="false" aria-label="${esc(f.compose)}">${esc(f.composeText)}</textarea></section>
+    <section class="editor"><div class="ed-head">${esc(f.compose)}</div>${codeBox('<textarea id="compose-text" wrap="off" spellcheck="false" aria-label="' + esc(f.compose) + '">' + esc(f.composeText) + '</textarea>')}</section>
     ${f.envText === null ? '<section class="editor"><p class="muted small pad">This stack has no env file.</p></section>'
-      : `<section class="editor"><div class="ed-head">${esc(f.env)}</div><textarea id="env-text" class="short" spellcheck="false" aria-label="${esc(f.env)}">${esc(f.envText)}</textarea></section>`}
+      : `<section class="editor"><div class="ed-head">${esc(f.env)}</div>${codeBox('<textarea id="env-text" wrap="off" class="short" spellcheck="false" aria-label="' + esc(f.env) + '">' + esc(f.envText) + '</textarea>')}</section>`}
     <p class="muted small">A save checks the compose file and the variables (no secrets in the env file).${live(name)
       ? ' The stack runs, so every save updates it (without a pull): its folder stays what runs.' : ''}</p>
     ${list}`;
@@ -1351,6 +1434,8 @@ async function tabFiles(name) {
   };
   $('compose-text').addEventListener('input', mark);
   $('env-text')?.addEventListener('input', mark);
+  paintCode('compose-text', true);
+  paintCode('env-text', false);
   $('tab').querySelectorAll('[data-sf]').forEach((b) => b.addEventListener('click', () => stackFileAction(name, b.dataset.sf, b.dataset.f)));
 }
 
@@ -1448,6 +1533,7 @@ function loadFiles(name) {
     if (c) $('compose-text').value = await c.text();
     if (e) $('env-text').value = await e.text();
     $('compose-text').dispatchEvent(new Event('input'));
+    $('env-text')?.dispatchEvent(new Event('input'));
     closeDialog();
     saveFlow(name, live(name));
   });
@@ -2028,12 +2114,14 @@ async function viewLinks() {
   LINKS_SHOWN = linkGroups(containers, LINKS_SAVED);
   renderLinks();
 }
+// an empty view: an icon, one sentence, and the next step where there is one (data-press: a button of the view)
+const emptyState = (ico, text, action = '') => `<div class="empty card">${icon(ico)}<p>${text}</p>${action}</div>`;
 function renderLinks() {
   const { hidden } = LINKS_SHOWN;
   const groups = filterLinks(LINKS_SHOWN.groups, LINKS_QUERY);
   const none = LINKS_QUERY.trim() && LINKS_SHOWN.groups.length
     ? '<div class="empty">No link matches the search. <kbd>Esc</kbd> clears it.</div>'
-    : '<div class="empty">No running container publishes a TCP port. <i>Add link</i> adds one by hand.</div>';
+    : emptyState('links', 'No running container publishes a TCP port. <i>Add link</i> adds one by hand.', '<button data-press="ln-add">Add link</button>');
   $('ln-body').innerHTML = (groups.map((g) => `<section class="panel"><h2>${esc(g.title)}</h2><div class="lks">${g.links.map((l) => linkHtml(l, g)).join('')}</div></section>`).join('')
       || none)
     + (LINKS_EDIT && hidden.length ? `<section class="panel"><h2>Hidden</h2><div class="lks">${hidden.map((l) => `<div class="lk"><span class="muted"><b>${esc(l.name)}</b><span class="files">:${l.port}</span></span><button class="small" data-ln-show="${esc(l.key)}">Show</button></div>`).join('')}</div></section>` : '');
@@ -2104,8 +2192,8 @@ async function viewContainers() {
           <span class="c-name"><b>${n}</b>${stackTag}${c.protected ? ' <span class="tag t-idle bk">Protected</span>' : ''}<span class="files">${esc(ago(c.created))}</span></span>
           <span class="files">${imageHtml(c.image)}</span>
           <span class="ct"><i class="dot ${dotClass(c.state)}"></i>${esc(c.state)}${healthTag(c.status)}${restartTag(c)}</span>
-          <span class="ports small">${portLinks(c)}</span>
-          <span class="r">${run ? btn('stop', 'Stop', !c.protected) : btn('start', 'Start')}${btn('restart', 'Restart', run && !c.protected)}${btn('logs', 'Logs')}${btn('details', 'Details')}${btn('remove', 'Remove', !c.inStack && !c.protected, 'small danger')}</span></div>`;
+          <span class="ports small${c.ports.length || c.hostNetwork ? '' : ' none'}">${portLinks(c)}</span>
+          <span class="r">${btn('logs', 'Logs')}${run ? btn('restart', 'Restart', !c.protected) : btn('start', 'Start')}<button class="icon-btn" data-cm="${n}" title="More" aria-label="More actions for ${n}" aria-haspopup="menu">${icon('more', 'fill')}</button></span></div>`;
       }).join('') || '<div class="empty">No container matches.</div>'}</div>`;
   };
   const reload = async () => {
@@ -2116,11 +2204,7 @@ async function viewContainers() {
   $('cq').addEventListener('input', (e) => { CQUERY = e.target.value; draw(); });
   $('c-reload').addEventListener('click', reload);
   $('c-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-cf]'); if (b) { CFILTER = b.dataset.cf; draw(); } });
-  $('c-body').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ca]');
-    if (!b) return;
-    const name = b.dataset.c;
-    const act = b.dataset.ca;
+  const containerAct = async (act, name, b) => {
     if (act === 'logs') { go(`#/logs/${enc(name)}`); return; }
     if (act === 'details') {
       openDialog(`Details: ${name}`, '<p class="muted">Loading…</p>');
@@ -2146,8 +2230,24 @@ async function viewContainers() {
       $('c-go').addEventListener('click', () => { $('c-go').disabled = true; run(); });
       return;
     }
-    b.disabled = true;
+    if (b) b.disabled = true;
     run();
+  };
+  $('c-body').addEventListener('click', (e) => {
+    const more = e.target.closest('[data-cm]');
+    if (more) {
+      const c = list.find((x) => x.name === more.dataset.cm);
+      if (!c) return;
+      openMenu(more, [
+        ...(c.state === 'running' ? [{ label: 'Stop…', disabled: c.protected, run: () => containerAct('stop', c.name) }] : []),
+        { label: 'Details', run: () => containerAct('details', c.name) },
+        { sep: true },
+        { label: 'Remove…', danger: true, disabled: c.inStack || c.protected, run: () => containerAct('remove', c.name) },
+      ]);
+      return;
+    }
+    const b = e.target.closest('[data-ca]');
+    if (b) containerAct(b.dataset.ca, b.dataset.c, b);
   });
   reload();
 }
@@ -2331,7 +2431,7 @@ async function viewLogs() {
   try { list = (await api('/api/containers')).containers; }
   catch (e) { if (ROUTE.view === 'logs') $('lg-body').innerHTML = errBox(e.message); return; }
   if (ROUTE.view !== 'logs') return;
-  if (!list.length) { $('lg-c').innerHTML = ''; $('lg-body').innerHTML = '<div class="empty">No container.</div>'; return; }
+  if (!list.length) { $('lg-c').innerHTML = ''; $('lg-body').innerHTML = emptyState('logs', 'No container.'); return; }
   $('lg-c').innerHTML = list.map((c) => `<option value="${esc(c.name)}" ${c.name === current ? 'selected' : ''}>${
     esc(c.stack ? `${c.stack} / ${c.name}` : c.name)}${c.state !== 'running' ? ` (${esc(c.state)})` : ''}</option>`).join('');
   $('lg-body').innerHTML = '<pre class="logs" id="lg-pre" tabindex="0" aria-label="Log lines"></pre>';
@@ -2565,7 +2665,7 @@ function renderImages() {
   };
   $('img-body').innerHTML = IMAGES.images.length
     ? `<div class="table images"><div class="tr th"><span><input type="checkbox" data-img-all aria-label="Select every image no container uses" ${all ? 'checked' : ''} ${INFO.podman && deletable.length ? '' : 'disabled'}></span><span>Image</span><span>Size</span><span>Created</span><span>Used by</span><span>Update</span><span></span></div>${IMAGES.images.map(row).join('')}</div>`
-    : '<div class="table"><div class="empty">No image on this host.</div></div>';
+    : emptyState('images', 'No image on this host.', INFO.podman ? '<button data-press="img-pull">Pull image</button>' : '');
   $('img-body').querySelectorAll('[data-im]').forEach((b) => b.addEventListener('click', () => {
     const img = IMAGES.images.find((i) => i.id === b.dataset.im);
     openMenu(b, [
@@ -2824,7 +2924,7 @@ function renderActivity() {
   $('act-body').innerHTML = ACT.entries.length
     ? `<div class="table acts"><div class="tr th"><span>When</span><span>What</span><span>Stack / target</span><span>Result</span><span>From</span><span>Details</span></div>${activityRows(ACT.entries)}</div>
        ${ACT.total > ACT.entries.length ? `<p class="muted small">The newest ${ACT.entries.length} of ${ACT.total}.</p>` : ''}`
-    : '<div class="empty">Nothing here yet.</div>';
+    : emptyState('activity', 'Nothing here yet.');
 }
 async function loadStackActivity(name) {
   let r;
@@ -2873,7 +2973,7 @@ async function viewSettings() {
   if (ROUTE.view !== 'settings') return;
   $('view').innerHTML = `
     <div class="page-head"><div><h1>Settings</h1><p class="sub">Stack UI ${esc(st.version)}</p></div></div>
-    <section class="panel settings-panel">
+    <div class="settings-grid"><section class="panel settings-panel">
       <h2>API token for scripts</h2>
       <div id="tok-msg"></div>
       <p class="muted small">${st.tokenSet ? 'A token is set.' : 'No token yet.'} Scripts (e.g. <code>client/stack-ui-client.py</code>) send it;
@@ -2900,7 +3000,7 @@ async function viewSettings() {
       <p class="muted small">How often the CPU and memory numbers are read while a page that shows them is open (never while this tab is hidden). Kept in this browser.</p>
       <label class="field"><span>Refresh</span><select id="res-refresh" style="width:auto">${REFRESH_CHOICES.map((v) =>
         `<option value="${v}" ${v === REFRESH ? 'selected' : ''}>${v ? `every ${v} s` : 'Off (only the reload buttons)'}</option>`).join('')}</select></label>
-    </section>`;
+    </section></div>`;
   $('start-page').addEventListener('change', (e) => {
     START = e.target.value === 'links' ? 'links' : 'stacks';
     try { localStorage.setItem('stack-ui-start', START); } catch { /* storage unavailable */ }
@@ -2939,9 +3039,9 @@ async function loadBackup() {
       <span class="small">${fmtBytes(x.size)}</span><span class="files">${esc(x.name)}</span></div>`).join('');
   $('bk').innerHTML = `
     <div id="bk-msg"></div>
-    <p class="muted small">This page's own state: the API token's hash, the daily check's settings, the files of each stack's last
+    <details class="more-about"><summary>What is in it</summary><p class="muted small">This page's own state: the API token's hash, the daily check's settings, the files of each stack's last
       deploy and the rollback points. Not in it: the stacks' folders, the password, the Podman secrets' values, volumes and images.
-      Restoring is done by hand (docs/HOWTO.md: <i>Backup</i>).</p>
+      Restoring is done by hand (docs/HOWTO.md: <i>Backup</i>).</p></details>
     ${b.ready ? `<p class="muted small">On the server: <code>${esc(b.folder)}</code> (the newest ${b.keep} are kept).</p>`
       : '<p class="muted small">No backup folder on the server: mount one into the container and set <code>STACK_UI_BACKUP_DIR</code> to it. The download works without it.</p>'}
     <div class="head-actions" style="justify-content:flex-end">
@@ -2996,12 +3096,12 @@ async function loadSchedule() {
           ${esc(x.reason)} ${x.log.length ? `<button class="small" data-run="${i}" data-res="${j}">Log</button>` : ''}</div>`).join('')}</span></div>`).join('');
   $('sch').innerHTML = `
     <div id="sch-msg">${sc.saveError ? `<div class="bad-note">The setting could not be saved (${esc(sc.saveError)}): it is kept until the page restarts.</div>` : ''}</div>
-    <p class="muted small">Once a day the registries are asked whether a newer image exists (as <i>Check for updates</i> does). Stacks whose
+    <details class="more-about"><summary>How it works</summary><p class="muted small">Once a day the registries are asked whether a newer image exists (as <i>Check for updates</i> does). Stacks whose
       <i>Automatic update</i> is on (the stack's Summary tab) are then updated; an update that does not come up is rolled back.
-      Switched on now: ${sc.auto.length ? esc(sc.auto.join(', ')) : 'no stack'}.</p>
-    <label class="field"><span>Daily check</span><select id="sch-on" style="width:auto"><option value="on" ${sc.enabled ? 'selected' : ''}>On</option><option value="off" ${sc.enabled ? '' : 'selected'}>Off</option></select></label>
+      Switched on now: ${sc.auto.length ? esc(sc.auto.join(', ')) : 'no stack'}.</p></details>
+    <label class="field"><span>Daily check</span><input type="checkbox" role="switch" class="switch" id="sch-on" ${sc.enabled ? 'checked' : ''}></label>
     <label class="field"><span>At (the server's clock, now ${esc(sc.serverTime.slice(11))})</span><input type="time" id="sch-time" value="${esc(sc.time)}" required style="width:auto"></label>
-    <label class="field"><span>After an update, remove the images only the replaced rollback point kept</span><select id="sch-clean" style="width:auto"><option value="on" ${sc.cleanup ? 'selected' : ''}>On</option><option value="off" ${sc.cleanup ? '' : 'selected'}>Off</option></select></label>
+    <label class="field"><span>After an update, remove the images only the replaced rollback point kept</span><input type="checkbox" role="switch" class="switch" id="sch-clean" ${sc.cleanup ? 'checked' : ''}></label>
     <dl class="kv"><dt>Last scheduled run</dt><dd>${sc.lastRun ? esc(sc.lastRun) : 'Not yet'}</dd>
       <dt>Next run</dt><dd>${sc.running ? 'Running now…' : sc.nextRun ? when(sc.nextRun) : 'Switched off'}</dd></dl>
     <div class="head-actions" style="justify-content:flex-end"><button id="sch-run" ${sc.running ? 'disabled' : ''}>Run now</button><button class="primary" id="sch-save">Save</button></div>
@@ -3009,7 +3109,7 @@ async function loadSchedule() {
     ${sc.runs.length ? `<div class="table runs">${runs}</div>` : '<p class="muted small">No run yet.</p>'}`;
   $('sch-save').addEventListener('click', async () => {
     try {
-      await api('/api/schedule', { method: 'POST', body: JSON.stringify({ enabled: $('sch-on').value === 'on', time: $('sch-time').value, cleanup: $('sch-clean').value === 'on' }) });
+      await api('/api/schedule', { method: 'POST', body: JSON.stringify({ enabled: $('sch-on').checked, time: $('sch-time').value, cleanup: $('sch-clean').checked }) });
       toast('Saved');
       loadSchedule();
     } catch (e) { $('sch-msg').innerHTML = `<div class="bad-note">${esc(e.message)}</div>`; }
@@ -3027,7 +3127,7 @@ async function loadSchedule() {
 
 // ---------- the command palette (Ctrl+K / ⌘K): a view, a stack or an action by typing ----------
 const NAV_VIEWS = [['stacks', 'Stacks'], ['links', 'Links'], ['containers', 'Containers'], ['health', 'Health'], ['resources', 'Resources'],
-  ['activity', 'Activity'], ['images', 'Images'], ['logs', 'Logs'], ['networks', 'Networks'], ['volumes', 'Volumes'], ['secrets', 'Secrets'], ['settings', 'Settings']];
+  ['activity', 'Activity'], ['logs', 'Logs'], ['images', 'Images'], ['networks', 'Networks'], ['volumes', 'Volumes'], ['secrets', 'Secrets'], ['settings', 'Settings']];
 const PALETTE_ACTIONS = [['Check for updates', 'check-updates'], ['Add stack', 'add']];
 let PENDING_CLICK = '';   // a button of the Stacks view to press once it is drawn
 let PAL = { items: [], sel: 0 };
@@ -3087,6 +3187,10 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.side')) clos
 // ---------- start ----------
 for (const [k, label] of NAV_VIEWS) document.querySelector(`[data-nav="${k}"]`).innerHTML = `${icon(k)}<span>${label}</span>`;
 $('nav-more').innerHTML = `${icon('more', 'fill')}<span>More</span>`;
+for (const b of document.querySelectorAll('.go-top, .go-more')) b.innerHTML = `${icon('search')}<span>Go to</span>`;
+$('go-to').addEventListener('click', () => { closeMore(); openPalette(); });
+$('skip').addEventListener('click', (e) => { e.preventDefault(); focusHeading(); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-press]'); if (b) $(b.dataset.press)?.click(); });
 $('theme').innerHTML = `${icon('theme')}<span>Theme</span>`;
 $('logout').innerHTML = `${icon('logout')}<span>Sign out</span>`;
 if (AUTH) {

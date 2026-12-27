@@ -12,7 +12,7 @@ class OwnerTest(Base):
         self.ui = fresh_server()
         self.chowned: list[str] = []
         self.patch(st, '_is_root', lambda: True)
-        self.patch(st, 'chown', lambda path, uid, gid: self.chowned.append(Path(path).name))
+        self.patch(st, 'chown', lambda path, uid, gid, **_: self.chowned.append(Path(path).name))
 
     def test_save_keeps_owner(self):
         make_stack(self.stacks, 'web', compose_yaml('web'))

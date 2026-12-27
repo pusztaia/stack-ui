@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2026-12-22, after 1.1.19)
+# Handoff: Stack UI (2026-12-27, after 1.1.20)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,16 +6,56 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.19** (tag `v1.1.19`, image on ghcr.io, GitHub release marked Latest). Unreleased
-  (`## Unreleased` in `CHANGELOG.md`, commit `b9ddda1`): `tools/test.py` shows only the FAIL / ERROR blocks of a
-  module that did not pass, takes module names (`python tools/test.py power_queue page`), and `--wsl` runs the
-  suite in WSL on a temp copy. Only `main` exists on GitHub; no open PR or issue.
-- The next release would be **1.1.20** (`python tools/bump.py 1.1.20`, whole suite on Windows and Linux, then
-  commit, push, tag, push the tag: each on the owner's word); the one after it is **1.2.0**.
+- Latest release: **1.1.20** (tag `v1.1.20`, commit `f73767e`, image on ghcr.io, GitHub release marked Latest).
+  Unreleased (`## Unreleased` in `CHANGELOG.md`): the `.history` link fix and the second UI round (12 findings).
+  Only `main` exists on GitHub; no open PR or issue.
+- The owner was told how to install it on the Pi (`python stacks\stack-ui\install-stack-ui.py`, the image tag
+  `1` follows 1.x); not yet confirmed that the Pi runs 1.1.20.
+- The next release is **1.2.0** (numbering: after X.Y.20 comes X.(Y+1).0), then 1.2.1 …
 - Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 738 tests OK on Windows (30 skipped) and on Linux (`--wsl`); ruff clean; every GitHub run green.
+- Last runs: 758 tests OK on Windows (32 skipped) and on Linux (`--wsl`); ruff clean; every GitHub run green.
 - CI since `da8ed22`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
-  `release.yml` (it calls `test.yml`). A release shows two runs (main's test, the release): seen at 1.1.16–1.1.19.
+  `release.yml` (it calls `test.yml`).
+- History rewrite (2026-12-23): every Claude co-author line was removed from all commits (`git filter-branch
+  --msg-filter`, tags rewritten, the ruleset turned off for the force push and back on). GitHub's Contributors
+  sidebar may still show *claude* from its cache and the old `refs/pull/*`: only GitHub Support can clear that
+  (offered to draft the text; no answer). `~/.claude/settings.json` has `attribution` set to empty.
+- Docs: `docs/HOWTO.md` is the user guide (steps 1–17, then the Reference moved from the README); the README is a
+  short overview. A feature change updates the HOWTO.
+
+## 1.1.20 (the design refresh from the 2027-trends UI review, all 13 findings)
+
+- Tokens: `--sans`, `--r: 8px`, `--r-lg: 12px` (cards, panels, tables, dialogs, menus, queue, links), `--elev`
+  (a soft shadow, per theme). Names, table headers, panel h2, `.sec-title`, nav, tabs, kv dt and tags are sans in
+  normal case; mono stays for files, images, code, ports.
+- Phone menu: `@media (max-width: 760px), (max-height: 500px)` makes `.side` a fixed bottom bar (safe-area padding,
+  `viewport-fit=cover`): Stacks, Links, Containers, Health, `#nav-more`; the rest sits in `.nav-more-list`
+  (`display: contents` on a desktop, a 3-column sheet when `.side.open`; `closeMore()` on render, Esc, a click
+  outside). `main`, `.selbar`, `.toasts` are lifted above the bar. Desktop nav is more compact (fits 820 px tall).
+- Stacks list: `stateTag(s)` beside the name (`STATE_TAG`), sticky actions column (`.stacks .c-act`, rows opaque),
+  `driftCell(s, detail)`: a dash with a title in the list, a sentence on the stack's page. `#chips` has `tiles`.
+- `.conts` (a stack's containers) become cards below 1000 px (moved out of the 760 px block).
+- Health: `healthTiles(h, host)` (`.hl-tiles`, not `.tiles`: that class is on the chips); the duplicate kv rows
+  for temperature / memory are gone, Load keeps its 5 / 15 min line.
+- Router: `swapView()` = `render()` + `focusHeading()`, inside `document.startViewTransition` unless reduced motion.
+- Palette: `<dialog id="palette">`, Ctrl/Cmd+K; `paletteItems(q)` (views from `NAV_VIEWS`, stacks, actions
+  `PALETTE_ACTIONS`); an action sets `PENDING_CLICK` and `viewStacks` presses that button once drawn.
+- Subtitles: one short sentence each; `test_view_subtitles_are_one_short_sentence` keeps them under 90 characters.
+- `tools/test.py` reconfigures stdout with `errors='replace'` (a failure text a Windows console could not print
+  crashed the runner).
+- Not checked: the version number is hidden in the phone bar (Settings shows it); view transitions seen only in
+  Chromium; full Tab order not walked.
+
+## Unreleased after 1.1.20
+
+- Security: `stackfiles.backup()` creates the history copy with `O_EXCL | O_NOFOLLOW` inside a held `.history`
+  folder; `st.match_owner` does not chown through a link. A ponytail audit found both; it did not read podman_api,
+  registry, run_compose, schedule, autoupdate, preflight, health, the page script, client or tools.
+- Page: Containers cards below 1000 px with a ⋯ menu; editor line numbers and colours (`codeBox`, `highlight`,
+  `paintCode`, `.code-text`); *Go to* buttons (`.go-top`, `.go-more`), grouped side menu, skip link; `emptyState`;
+  Settings switches; `markEmptyColumns`.
+- Not checked: a real iPhone (the editor overlay in Safari), a problem row's left edge, Images / Activity /
+  Resources with data. Rapid view changes log a harmless `ViewTransition AbortError` (from 1.1.20, `swapView`).
 
 ## Released 1.1.4 – 1.1.19 (for context)
 
@@ -111,8 +151,8 @@ never committed); this file only says where the work stands.
 
 ## Checking a page change
 
-- Mock demo: `ui_demo_services.py` in the previous session's scratchpad (may be gone after a reboot): it starts
-  `server.Handler` on `tests.mock_libpod.MockPodman` on port 18789. Rebuild it from `tests/support.py` if missing.
+- Mock demo: `review_demo.py` (5 stacks, port 18789) in the previous session's scratchpad (may be gone after a
+  reboot): it starts `server.Handler` on `tests.mock_libpod.MockPodman` on port 18789. Rebuild it from `tests/support.py` if missing.
   The mock containers publish no ports: for the Links view, replace `api` in the browser console so
   `/api/containers` returns containers with `ports` (`{host, port, container, protocol}`), then call `viewLinks()`.
 - On Windows `/proc` is missing, so the line on top stays empty in the demo: set `HOST = {...}; renderHostBar()`.

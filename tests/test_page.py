@@ -296,6 +296,43 @@ class LayoutTest(Base):
     def test_the_stacks_summary_is_tiles(self):
         self.assertIn('class="chips tiles" id="chips"', self.page)
 
+    def block(self, media):
+        text = self.page[self.page.index(media):]
+        return text[:text.index('\n  }')]
+
+    def test_the_containers_table_is_cards_before_its_buttons_leave_the_screen(self):
+        self.assertIn('.ctab .tr { grid-template-columns: minmax(0, 1fr)', self.block('@media (max-width: 1000px)'))
+
+    def test_the_editor_does_not_wrap_yaml_lines(self):
+        self.assertEqual(self.page.count('wrap="off"'), 2)
+
+    def test_a_container_row_has_two_buttons_and_a_menu(self):
+        self.assertIn('data-cm=', self.page)
+        self.assertNotIn("btn('details', 'Details')", self.page)
+
+    def test_go_to_can_be_opened_without_a_keyboard(self):
+        self.assertIn('id="go-to"', self.page)
+
+    def test_empty_views_offer_the_next_step(self):
+        for want in ('emptyState(', 'data-press="img-pull"', 'data-press="ln-add"'):
+            self.assertIn(want, self.page)
+
+    def test_the_schedule_uses_switches(self):
+        for name in ('sch-on', 'sch-clean'):
+            self.assertIn(f'type="checkbox" role="switch" class="switch" id="{name}"', self.page)
+
+    def test_the_log_box_is_tall_even_when_it_has_no_line(self):
+        self.assertIn('min-height', self.css('pre.logs'))
+
+    def test_the_side_menu_is_grouped(self):
+        self.assertEqual(self.page.count('<hr class="nav-sep">'), 2)
+
+    def test_a_healthy_row_has_no_coloured_edge(self):
+        self.assertNotIn('.tr:has(.s-run), .tr:has(.d-ok)', self.page)
+
+    def test_the_menu_can_be_skipped_with_the_keyboard(self):
+        self.assertIn('id="skip"', self.page)
+
     def test_view_subtitles_are_one_short_sentence(self):
         import re
         for sub in re.findall(r'<p class="sub">([^$<]*(?:<(?!/p>)[^<]*)*)</p>', self.page):

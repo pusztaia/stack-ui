@@ -48,9 +48,10 @@ The page answers only to the names in `STACK_UI_ALLOWED_HOSTS`: open it by an ad
 
 ## 2. Find your way around
 
-- **Side bar:** Stacks, Links, Containers, Resources, Health, Activity, Images, Logs, Networks, Volumes, Secrets,
-  Settings; *Theme* switches light / dark. On a phone (upright, or on its side) it is a bar at the bottom with Stacks,
-  Links, Containers and Health; *More* opens the rest.
+- **Side bar:** *Go to*, then Stacks, Links, Containers; Health, Resources, Activity, Logs; Images, Networks, Volumes,
+  Secrets, Settings; *Theme* switches light / dark. On a phone (upright, or on its side) it is a bar at the bottom
+  with Stacks, Links, Containers and Health; *More* opens the rest, *Go to* among them. With the keyboard, the first
+  Tab offers *Skip to content*.
 - **Go to (Ctrl+K, ⌘K on a Mac):** type part of a view's or a stack's name, or *Check for updates* / *Add stack*;
   the arrows choose, Enter goes.
 - **The stacks list:** each stack says its state in words beside its name (*Running*, *Partly running*, *Stopped*,
@@ -61,8 +62,10 @@ The page answers only to the names in `STACK_UI_ALLOWED_HOSTS`: open it by an ad
   far it is (pulling images: how many, how many bytes; recreating containers; waiting for health checks). A
   `podman-compose` command can be stopped there with *Cancel*. Under it is the start / stop / restart queue
   (section 7).
-- **Settings:** the start page (Stacks or Links), how often the numbers refresh, the daily check's time, the API
-  token, the backup.
+- **Settings:** the start page (Stacks or Links), how often the numbers refresh, the daily check's switches and time,
+  the API token, the backup.
+- **Editing files:** the editor numbers the lines and colours YAML and env files (not above 200 000 characters); a
+  long line scrolls sideways instead of wrapping.
 
 ## 3. Add a stack
 
@@ -335,8 +338,9 @@ The details behind the steps above.
   *Add link* adds what the ports do not show (a service with `network_mode: host`, the router), with a name and an
   http(s) address. What is hidden and added is kept in the data folder (`links.json`). A search field filters
   them (Enter opens the first); Settings can make Links the page's start page.
-- **Containers**: every container, its stack, state and published ports (as links); start, stop, restart, logs,
-  details (the inspect, secret-looking values masked), remove (only outside a stack).
+- **Containers**: every container, its stack, state and published ports (as links). A row has *Logs* and *Restart*
+  (or *Start*); its ⋯ menu has stop, details (the inspect, secret-looking values masked) and remove (only outside a
+  stack).
 - **Images**: sizes and users; pull, tag, remove (only unused: tick several to remove them at once, *Select untagged*
   ticks the leftovers of pulls). An image kept for a stack's rollback point can be removed too, after a warning: the
   point stays, and the stack's page says *Rollback not possible*.

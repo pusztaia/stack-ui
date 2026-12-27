@@ -3,6 +3,7 @@ folder can plant one: the page writes as root), and a file that is not UTF-8 tex
 import json
 import os
 import unittest
+from datetime import datetime
 
 from tests.support import Base, compose_yaml, make_stack, fresh_server
 from tests.test_stack_paths import link
@@ -109,6 +110,45 @@ class HistoryLinkTest(Base):
             self.ui.stackfiles.files('web')
         preview = self.ui.stackfiles.preview_files('web', {'composeText': compose_yaml('web'), 'envText': 'TZ=UTC\n'})
         self.assertNotIn('SECRET', json.dumps(preview))
+
+
+class HistoryWriteTest(Base):
+    """The name of a history copy can be guessed (file name and second), and the page writes it as root."""
+
+    def setUp(self):
+        super().setUp()
+        self.ui = fresh_server()
+        self.folder = make_stack(self.stacks, 'web', compose_yaml('web'))
+        self.outside = self.tmp / 'outside'
+        self.outside.mkdir()
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                self.on_now()
+                return datetime(2030, 1, 1, 12, 0, 0, tzinfo=tz)
+        self.on_now = lambda: None
+        self.patch(self.ui.stackfiles, 'datetime', Clock)
+
+    def test_a_dangling_link_at_the_guessed_name_is_not_written_through(self):
+        (self.folder / '.history').mkdir()
+        target = self.outside / 'planted'
+        link(target, self.folder / '.history' / 'compose.yaml.20300101T120000Z')
+        self.ui.stackfiles.backup(self.folder / 'compose.yaml')
+        self.assertFalse(target.exists(), 'the copy was written where the link points')
+        self.assertTrue((self.folder / '.history' / 'compose.yaml.20300101T120000Z-2').is_file())
+
+    @unittest.skipUnless(os.open in os.supports_dir_fd, 'POSIX only')
+    def test_a_history_folder_swapped_for_a_link_gets_nothing(self):
+        history = self.folder / '.history'
+        history.mkdir()
+
+        def swap():
+            history.rename(self.folder / 'moved')
+            link(self.outside, history)
+        self.on_now = swap
+        self.ui.stackfiles.backup(self.folder / 'compose.yaml')
+        self.assertEqual(list(self.outside.iterdir()), [], 'the copy went outside')
 
 
 class NotUtf8Test(Base):

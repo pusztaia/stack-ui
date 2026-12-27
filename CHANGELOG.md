@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Security: the copy kept in a stack's `.history` folder is never written through a link. A container that mounts its stack's
+  folder could plant a link at the copy's guessable name, or swap the folder for a link, and make the page write elsewhere.
+- Containers: cards below 1000 px (the buttons left the screen on an upright tablet); a row shows *Logs* and *Restart* (or
+  *Start*), the rest is under the ⋯ menu.
+- Files: line numbers, YAML and env colours, long lines scroll instead of wrapping.
+- Side menu: in three groups, with a *Go to* button (also in the phone's *More*); a *Skip to content* link for the keyboard.
+- Empty views show the next step; Settings has switches, folded explanations and two columns on a wide screen.
+- Stacks: a coloured edge only on a problem row; a Memory or Deployed column with nothing in it is left out.
+- Logs: a taller log box; on a phone the container and line-count pickers share a row.
+
 ## 1.1.20
 
 - *A fresher look.* Rounder cards with a soft shadow, names and headings in the normal typeface (code, files and images

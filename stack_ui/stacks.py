@@ -259,7 +259,7 @@ def match_owner(*paths: Path) -> None:
         return
     for path in paths:
         info = path.parent.stat()
-        chown(path, info.st_uid, info.st_gid)
+        chown(path, info.st_uid, info.st_gid, follow_symlinks=False)   # a link planted there is not chowned through
 
 
 def write_atomic(path: Path, text: str) -> None:

@@ -167,13 +167,29 @@ def backup(path: Path) -> None:
     if not history.is_dir():
         history.mkdir()
         st.match_owner(history)
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    target, n = history / f'{path.name}.{stamp}', 1
-    while target.exists():
-        n += 1
-        target = history / f'{path.name}.{stamp}-{n}'
-    target.write_bytes(data)
-    st.match_owner(target)
+    # a container can plant a link at the guessable name of the copy, or swap .history for one: the folder is held
+    # open (where the system can), and the copy is a new file that is never written through a link
+    folder = os.open(history, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW) if os.open in os.supports_dir_fd else None
+    try:
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0)
+        name, n = f'{path.name}.{stamp}', 1
+        while True:
+            target = history / name if folder is None else name
+            try:
+                fd = os.open(target, flags, 0o666, dir_fd=folder)
+                break
+            except FileExistsError:
+                n += 1
+                name = f'{path.name}.{stamp}-{n}'
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(data)
+        if st._is_root():
+            info = path.parent.stat()
+            st.chown(target, info.st_uid, info.st_gid, dir_fd=folder, follow_symlinks=False)
+    finally:
+        if folder is not None:
+            os.close(folder)
 
 
 def write_file(path: Path, text: str) -> None:
