@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - Security: a protected container is no longer restarted through a stack's restart (the page itself, `STACK_UI_PROTECTED`).
 - Security: one address holds at most 16 connections, so a single machine cannot lock the page out. Name a reverse proxy in
