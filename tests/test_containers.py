@@ -94,6 +94,19 @@ class ContainersTest(Base):
                 stackops.stack_action('app', action, {'confirm': 'app'})
         self.assertFalse(self.compose_calls())
 
+    def test_a_stack_holding_a_protected_container_is_not_redeployed(self):
+        make_stack(self.stacks, 'app', compose_yaml('db'))
+        self.mock.add_container('db', project='app')
+        self.patch(core, 'PROTECTED', {'db'})
+        result = stackops.run_deploy('app', False, [])
+        self.assertFalse(result['ok'])
+        self.assertIn('protected container', result['log'][-1])
+        result = stackops.run_rollback('app')
+        self.assertIn('protected container', result['log'][-1])
+        self.assertFalse(self.compose_calls())
+        row = next(s for s in stackops.overview()['stacks'] if s['name'] == 'app')
+        self.assertEqual([(c['name'], c['protected']) for c in row['containers']], [('db', True)])
+
     def test_the_api_token_cannot_set_a_protected_secret(self):
         self.mock.secrets['stack-ui-password'] = b'old'
         self.addCleanup(setattr, activity.ACTOR, 'source', '')

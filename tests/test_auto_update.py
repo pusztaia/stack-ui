@@ -5,7 +5,7 @@ import unittest
 from tests.support import podman_refuses
 from tests.test_rollback import REF, V1, V2, RollbackBase
 from stack_ui import podman_api as pa, rollback, schedule, stacks as st
-from stack_ui import lifecycle
+from stack_ui import core, lifecycle
 
 
 class AutoUpdateBase(RollbackBase):
@@ -56,6 +56,13 @@ class AutoUpdateTest(AutoUpdateBase):
         self.assertIn(('POST', '/compat/images/create', {'fromImage': REF}), self.mock.calls)
         self.assertTrue(rollback.exists(self.folder))
         self.assertIsNone(self.ui.current_operation())
+
+    def test_a_stack_holding_a_protected_container_is_skipped(self):
+        self.mock.add_container('cache', project='web')
+        self.patch(core, 'PROTECTED', {'cache'})
+        r = self.ui.auto_update('web')
+        self.assertEqual(r['result'], 'skipped', r)
+        self.assertEqual(self.commands(), [])
 
     def test_a_failed_pull_changes_nothing(self):
         self.update_to_v2()                                                  # an older point exists

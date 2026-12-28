@@ -45,9 +45,10 @@ def overview() -> dict:
                      'auto': schedule.is_auto(name), 'autoNote': schedule.note(name),
                      'protected': name in core.PROTECTED or name in own,
                      'containers': [{'name': st.cname(c), 'state': c.get('State'), 'status': c.get('Status'),
-                                     'image': c.get('Image'), 'restarts': hl.restarts(c), 'looping': hl.looping(c), 'oom': hl.oom_killed(c)}
+                                     'image': c.get('Image'), 'restarts': hl.restarts(c), 'looping': hl.looping(c), 'oom': hl.oom_killed(c),
+                                     'protected': is_protected(c, own)}
                                     for c in mine]})
-    return {'stacks': rows, 'podmanError': snap['podmanError'], 'source': core.SOURCE, 'hideUndeployed': HIDE_UNDEPLOYED}
+    return {'stacks': rows, 'ignored': st.ignored_folders(), 'podmanError': snap['podmanError'], 'source': core.SOURCE, 'hideUndeployed': HIDE_UNDEPLOYED}
 
 
 def diff(name: str) -> dict:
@@ -139,6 +140,7 @@ def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = Fal
         try:
             refuse_protected(name)
             snap = require_podman_state()
+            refuse_protected_inside(name)
             if only_update and not deployed(name, snap):
                 op.note('skipped', 'not deployed yet')
                 return {'ok': False, 'log': ['not deployed yet: skipped']}
@@ -150,6 +152,16 @@ def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = Fal
         except (st.StackError, pa.PodmanError, ValueError) as exc:
             op.note('failed', str(exc))
             return {'ok': False, 'log': log + [f'ERROR: {exc}'], 'rollback': rollback.exists(folder)}
+
+
+def refuse_protected_inside(name: str, names: list[str] | tuple = ()) -> None:
+    """A stack holding a protected container (of its project, or with one of names): podman-compose would take
+    that container along."""
+    kept = sorted(st.cname(c) for c in pa.containers()
+                  if st.belongs(c, name, list(names)) and is_protected(c, self_projects()))
+    if kept:
+        raise ValueError(f'"{name}" holds a protected container ({", ".join(kept)}): it is not stopped, restarted, '
+                         'redeployed or deleted from here')
 
 
 def rollback_view(name: str) -> dict:
@@ -193,6 +205,7 @@ def run_rollback(name: str) -> dict:
         try:
             refuse_protected(name)
             require_podman_state()
+            refuse_protected_inside(name)
             lifecycle.roll_back(folder, compose_file, env_file, put, log.append,
                                check=rollback_check(compose_file, env_file))
             log.append(f'Stack "{name}" rolled back.')
@@ -283,10 +296,7 @@ def stack_action(name: str, action: str, data: dict) -> dict:
         if not live and not remove_folder:
             raise NotDeployed(name)
         if live and action != 'start':
-            names = st.container_names_of(folder, compose_file)
-            kept = sorted(st.cname(c) for c in pa.containers() if st.belongs(c, name, names) and is_protected(c, self_projects()))
-            if kept:
-                raise ValueError(f'"{name}" holds a protected container ({", ".join(kept)}): it is not stopped, restarted or deleted from here')
+            refuse_protected_inside(name, st.container_names_of(folder, compose_file))
         if live:
             lifecycle.stack_action(folder, compose_file, env_file, action, log=lambda _: None)
         if remove_folder:

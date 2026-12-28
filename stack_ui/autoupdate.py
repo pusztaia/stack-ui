@@ -12,7 +12,7 @@ from . import rollback
 from . import schedule
 from . import stacks as st
 from .core import Conflict, deployed, find_module, operation, require_podman_state, stack_protected
-from .stackops import rollback_check, rollback_writer
+from .stackops import refuse_protected_inside, rollback_check, rollback_writer
 
 VERIFY_SETTLE = 15.0    # seconds before the first look: a container that dies at once has died by then
 VERIFY_WAIT = 120.0     # how long a health check may stay "starting" before the look that counts
@@ -99,6 +99,10 @@ def auto_update(name: str) -> dict:
                 return out('skipped', 'protected (this page itself, or STACK_UI_PROTECTED)')
             if not deployed(name, snap):
                 return out('skipped', 'not deployed')
+            try:
+                refuse_protected_inside(name)
+            except ValueError as exc:
+                return out('skipped', str(exc))
             # only what a person deployed from the page before, unchanged: judged by the hashes kept in the data
             # folder, which nothing inside a container can write
             if not schedule.approved(folder, compose_file, env_file):

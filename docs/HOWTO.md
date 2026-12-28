@@ -385,7 +385,8 @@ The details behind the steps above.
 
 ### How stacks are found
 
-A `stack.json` that is a link is not followed, and a stack file over 512 KiB is not read.
+A `stack.json` that is a link is not followed, and a stack file over 512 KiB is not read. A folder whose `stack.json`
+cannot be used is named under the Stacks list.
 
 A stack is a direct subfolder of `STACKS_DIR` named like a podman-compose project (lowercase letters, digits, `-`
 and `_`) that holds a compose file:
@@ -477,7 +478,10 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   (`STACK_UI_ALLOWED_HOSTS`). With `STACK_UI_USERNAME` set it asks for that user name too. Five wrong sign-ins
   lock an address out for a few minutes. Every sign-in (right, wrong, locked out) is in the Activity log with the
   address it came from, never with what was typed.
-- One address holds at most 16 open connections (64 in all); a trusted proxy is not limited per address.
+- One address holds at most 16 open connections (64 in all); a trusted proxy is not limited per address. Rootless port
+  forwarding can make every client look like one address: then all of them share the 16. Put a reverse proxy in front
+  and name it in `STACK_UI_TRUSTED_PROXIES`; never name the forwarder itself, which would let any client claim an
+  address in `X-Forwarded-For` and get around the sign-in throttle.
 - The port binds to `127.0.0.1` by default. Use HTTPS (a reverse proxy) when you open it on a network.
 - Env files must not hold secrets: a save or an upload with a non-empty `*TOKEN` / `*PASSWORD` / `*SECRET` /
   `*API_KEY` variable is refused. Give a stack a secret as a Podman secret: in its compose file

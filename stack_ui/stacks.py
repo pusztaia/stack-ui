@@ -184,6 +184,14 @@ def discover() -> list[tuple[Path, str, str | None]]:
     return found
 
 
+def ignored_folders() -> list[str]:
+    """Folders that have a stack.json which makes them no stack: named on the page instead of just missing."""
+    listed = {folder.name for folder, _, _ in discover()}
+    return sorted(p.name for p in STACKS_DIR.iterdir()
+                  if p.name not in listed and p.name not in IGNORE and STACK_NAME.match(p.name)
+                  and os.path.lexists(p / MANIFEST))
+
+
 # ---------- containers of a stack ----------
 
 def container_names(compose: str) -> list[str]:
@@ -314,6 +322,7 @@ def plan(folder: Path, compose_file: str, env_file: str | None = None) -> dict:
         env = read_text_plain(folder / env_file) if env_file else None
     except OSError:
         env = None
+    env_unread = bool(env_file) and env is None and os.path.lexists(folder / env_file)
     containers = pa.containers()
     names = container_names(compose)
     try:
@@ -322,7 +331,10 @@ def plan(folder: Path, compose_file: str, env_file: str | None = None) -> dict:
         checks = {'errors': [f'{compose_file} is {exc}'], 'warnings': []}
     else:
         checks = preflight.check(compose, env, [c for c in containers if not belongs(c, folder.name, names)],
-                                 [str(n.get('name')) for n in pa.networks()])
+                                 [str(n.get('name')) for n in pa.networks()], env_known=not env_unread)
+    if env_unread:
+        checks['warnings'].append(f'{env_file} is not read (a link, or larger than {MAX_FILE // 1024} KiB): '
+                                  'its values are not checked')
     return {'action': 'update' if project_containers(folder.name, containers) else 'create',
             'blocking': blocking(folder.name, compose, containers),
             'missing_secrets': missing_secrets(compose), **checks}

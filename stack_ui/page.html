@@ -534,6 +534,7 @@ const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" ari
 
 // ---------- state ----------
 let STACKS = [];                                 // /api/stacks
+let IGNORED = [];                                // folders whose stack.json is not used
 let INFO = { source: SOURCE, podman: true, podmanError: '' };   // podman: the page always has the socket
 let LOAD_ERROR = '';
 let DRIFT = {}; let DRIFT_LOADED = false;        // name -> {state: same | differs | unknown, changes: [{file, added, removed}]}
@@ -861,6 +862,7 @@ async function load() {
   try {
     const data = await api('/api/stacks');
     STACKS = data.stacks;
+    IGNORED = data.ignored || [];
     INFO = { source: data.source, podman: true, podmanError: data.podmanError, hideUndeployed: !!data.hideUndeployed };
     LOAD_ERROR = '';
     for (const n of [...SELECTED]) if (!stackOf(n)?.stack) SELECTED.delete(n);
@@ -1104,6 +1106,7 @@ function viewStacks() {
     </div>
     <div class="chips tiles" id="chips" role="toolbar" aria-label="Show"></div>
     <div class="table stacks" id="table"></div>
+    <p class="muted small" id="ignored" hidden></p>
     <div id="selbar"></div>`;
   $('q').addEventListener('input', (e) => { QUERY = e.target.value; renderTable(); });
   $('reload').addEventListener('click', load);
@@ -1212,6 +1215,8 @@ function renderTable() {
     : '<div class="empty">No stack matches. <button data-filter="all">Show all</button></div>';
   $('table').innerHTML = head + (rows.length ? rows.map(stackRow).join('') : empty);
   markEmptyColumns();
+  $('ignored').hidden = !IGNORED.length;
+  $('ignored').textContent = `Not listed: ${IGNORED.join(', ')}. Its stack.json is not used: a link, larger than 512 KiB, not valid JSON, or it names a file that is not there.`;
   if ($('q') && QUERY && !rows.length) $('table').querySelector('.empty button')?.addEventListener('click', () => { QUERY = ''; $('q').value = ''; });
   const k = [...SELECTED].length;
   $('selbar').innerHTML = k ? `<div class="selbar" role="region" aria-label="Selection"><span><b>${k}</b> selected</span>
@@ -1325,7 +1330,7 @@ function tabSummary(name) {
       <span class="k-cpu small">${usageOf(c.name) ? fmtCpu(usageOf(c.name).cpu) : '—'}</span>
       <span class="k-mem">${memTag(usageOf(c.name))}</span>
       <span class="k-upd">${updTag(c.name)}</span>
-      <span class="k-act r">${INFO.podman ? `<button class="small" data-act="logs" data-container="${esc(c.name)}">${icon('logs')}Logs</button>` : ''}${s.protected ? '' : `<button class="small" data-act="restart" data-name="${esc(name)}" data-container="${esc(c.name)}">${icon('refresh')}Restart</button>`}</span>
+      <span class="k-act r">${INFO.podman ? `<button class="small" data-act="logs" data-container="${esc(c.name)}">${icon('logs')}Logs</button>` : ''}${s.protected || c.protected ? '' : `<button class="small" data-act="restart" data-name="${esc(name)}" data-container="${esc(c.name)}">${icon('refresh')}Restart</button>`}</span>
     </div>`).join('');
   const none = st ? 'The stack has no container. <i>Update</i> starts them again.'
     : 'The stack is not deployed yet: <i>Create</i> starts it.';

@@ -233,3 +233,16 @@ class BigAndLinkedFileTest(Base):
         self.ui.write_file(self.folder / 'run.sh', 'echo hi\n')
         if os.name != 'nt':
             self.assertEqual(stat.S_IMODE((self.folder / 'run.sh').stat().st_mode), 0o755)
+
+    def test_a_huge_env_file_is_named_not_its_variables(self):
+        (self.folder / 'compose.yaml').write_bytes(compose_yaml('web').encode() + b'    environment: [ "A=${A}" ]\n')
+        self.too_big('.env')
+        warnings = ' '.join(st.plan(self.folder, 'compose.yaml', '.env')['warnings'])
+        self.assertIn('.env is not read', warnings)
+        self.assertNotIn('has no value', warnings)
+
+    def test_a_folder_whose_manifest_is_not_used_is_named(self):
+        (self.folder / 'stack.json').write_bytes(b'{')
+        make_stack(self.stacks, 'good', compose_yaml('good'))
+        view = self.ui.overview()
+        self.assertEqual(([s['name'] for s in view['stacks']], view['ignored']), (['good'], ['web']))

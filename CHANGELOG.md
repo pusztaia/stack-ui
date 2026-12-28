@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Security: a stack that holds a protected container is not redeployed, rolled back or updated by the schedule; that
+  container gets no Restart button.
+- An env file that is not read (a link, or too large) is named, instead of warnings about variables without a value.
+- A folder left out because of its `stack.json` is named under the Stacks list.
+
 ## 1.2.1
 
 - Security: a protected container is no longer restarted through a stack's restart (the page itself, `STACK_UI_PROTECTED`).

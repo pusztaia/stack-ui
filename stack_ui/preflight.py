@@ -122,7 +122,8 @@ def _short_image(image: str) -> str | None:
     return ('docker.io/' if '/' in ref else 'docker.io/library/') + ref
 
 
-def check(compose_text: str, env_text: str | None, containers: list[dict], networks: list[str]) -> dict:
+def check(compose_text: str, env_text: str | None, containers: list[dict], networks: list[str],
+          env_known: bool = True) -> dict:
     """containers: the containers that are not this stack's own; networks: the names of the host's networks."""
     errors: list[str] = []
     warnings: list[str] = []
@@ -156,7 +157,7 @@ def check(compose_text: str, env_text: str | None, containers: list[dict], netwo
             if full:
                 warnings.append(f'the image "{image}" has no registry in front of it, so Podman may not find it: '
                                 f'write "{full}"')
-    for name in unset:
+    for name in unset if env_known else ():
         warnings.append(f'${{{name}}} has no value: the compose file uses it without a default and the env file '
                         f'does not set it')
     return {'errors': errors, 'warnings': warnings}

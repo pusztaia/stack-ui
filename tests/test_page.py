@@ -26,10 +26,16 @@ class PageTest(Base):
         self.assertIn(f'>v{srv.__version__}</div>', page)
         self.assertNotIn('__VERSION__', page)
 
+    def test_no_restart_for_a_protected_container_and_unused_manifests_are_named(self):
+        with urllib.request.urlopen(self.base + '/', timeout=10) as r:
+            page = r.read().decode('utf-8')
+        self.assertIn('s.protected || c.protected', page)
+        self.assertIn('Not listed', page)
+
     def test_a_protected_stack_offers_no_restart_of_its_containers(self):
         with urllib.request.urlopen(self.base + '/', timeout=10) as r:
             page = r.read().decode('utf-8')
-        self.assertIn('${s.protected ? \'\' : `<button class="small" data-act="restart"', page)
+        self.assertIn('${s.protected || c.protected ? \'\' : `<button class="small" data-act="restart"', page)
 
     def test_the_logs_page_follows_the_log_instead_of_polling(self):
         with urllib.request.urlopen(self.base + '/', timeout=10) as r:
