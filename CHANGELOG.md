@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.3
 
 - Restart in the Containers view, *Cancel all* in the queue and *Restore and update* ask before they run.
 - Enter in a dialog's field presses its main button; the floating menus work with the arrow keys and Escape; screen
