@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Restart in the Containers view, *Cancel all* in the queue and *Restore and update* ask before they run.
+- Enter in a dialog's field presses its main button; the floating menus work with the arrow keys and Escape; screen
+  readers are told about messages, errors, dialog titles and the Go to list.
+- iPhone: names are not capitalised or corrected while typed, fields no longer zoom the page, and messages and the
+  More sheet stay clear of the notch and the tab bar.
+
 ## 1.2.2
 
 - Security: a stack that holds a protected container is not redeployed, rolled back or updated by the schedule; that

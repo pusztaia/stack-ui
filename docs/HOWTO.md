@@ -95,7 +95,8 @@ An image built on the host itself must already be there: the page pulls, it does
 3. *Save* (on a running stack: *Save and update*). You see the diff first; confirm it.
 4. A running stack is updated with the save, so what runs is always what the folder holds.
 
-Every save keeps the previous version in the folder's `.history/`: the *History* tab shows them and restores one.
+Every save keeps the previous version in the folder's `.history/`: the *History* tab shows them and restores one
+(for a running stack it asks first: the restore updates it).
 *Differs* on the Stacks list (and the *Diff* tab) means the files are no longer the ones last deployed from the
 page: someone edited them on the host. Click it to see the difference; an *Update* deploys the current files.
 
@@ -141,12 +142,12 @@ press the next. Under the change bar:
 - **the waiting ones**, and what they wait for (*busy*: another change, such as an update, runs); *Take out*
   removes one;
 - **the ended ones**: done, failed (with the reason) or cancelled; *Clear finished* removes them;
-- *Cancel all* empties the queue and stops the running one.
+- *Cancel all* empties the queue and stops the running one (it asks first).
 
 The queue lives on the server: every open tab shows the same, and it goes on when you close the page.
 
 A single container (Containers view, or a stack's *Containers* tab) can be started, stopped and restarted on its own;
-that does not go through the queue.
+that does not go through the queue. Stop and Restart in the Containers view ask first.
 
 The page's own stack and the ones in `STACK_UI_PROTECTED` are never stopped, restarted or removed from the page.
 

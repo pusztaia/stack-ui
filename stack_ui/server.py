@@ -123,7 +123,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--
 form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{margin:0 0 4px;font:600 24px/1.15 Bahnschrift,"DIN Alternate",system-ui,sans-serif}form>img{display:block;width:48px;height:48px;margin:0 0 14px}p{margin:0 0 16px;color:var(--muted);font-size:13px}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
-button{margin-top:12px;background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}#err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}</style>
+button{margin-top:12px;background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}@media (pointer:coarse){input{font-size:1rem}}#err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}</style>
 </head><body><form id="f"><img src="/icon.svg" alt=""><h1>Stack UI</h1><p>Compose stacks on this host</p>
 __USER_FIELD__<input type="password" id="pw" autocomplete="current-password" placeholder="Password" required>
 <button>Sign in</button><div id="err"></div></form>

@@ -396,6 +396,10 @@
     button.icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
     input.switch { width: 52px; height: 30px; border-radius: 15px; } input.switch::before { width: 24px; height: 24px; } input.switch:checked::before { transform: translateX(22px); }
   }
+  /* iOS zooms into a field under 16 px (1rem); the editor's colour and number layers must keep the textarea's size */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]), select, textarea, .search input, #pal-q, pre.gutter, pre.hl { font-size: 1rem; }
+  }
   @media (max-width: 760px) {
     #ln-search { width: 100%; }
     pre.logs { min-height: 52vh; }
@@ -419,6 +423,7 @@
   }
   /* a phone, upright or on its side: the menu is a tab bar at the bottom, in reach of a thumb; the rest is under More */
   @media (max-width: 760px), (max-height: 500px) {
+    html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom)); }   /* the focus never under the tab bar */
     .app { grid-template-columns: minmax(0, 1fr); }
     .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; height: auto; flex-direction: row; align-items: stretch;
             gap: 2px; padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
@@ -429,14 +434,15 @@
     .nav-a[aria-current="page"]::after { left: 30%; right: 30%; top: -4px; bottom: auto; width: auto; height: 2px; border-radius: 0 0 2px 2px; }
     #nav-more { display: flex; }
     .nav-more-list { display: none; }
-    .side.open .nav-more-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; position: fixed; left: 8px; right: 8px;
+    .side.open .nav-more-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; position: fixed;
+            left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
             bottom: calc(66px + env(safe-area-inset-bottom)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 8px;
             background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
     .side.open .nav-more-list .nav-a { min-height: 56px; }
     .side.open .nav-more-list .nav-a[aria-current="page"]::after { display: none; }
     main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .selbar { bottom: calc(72px + env(safe-area-inset-bottom)); }
-    .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
+    .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); right: max(18px, env(safe-area-inset-right)); }
   }
 </style>
 </head>
@@ -479,13 +485,13 @@
   </div></main>
 </div>
 <div class="menu" id="menu" role="menu" hidden></div>
-<div class="toasts" id="toasts"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <dialog id="palette" aria-label="Go to">
-  <input id="pal-q" type="search" placeholder="Go to a view, a stack or an action" aria-label="Go to" autocomplete="off">
+  <input id="pal-q" type="search" placeholder="Go to a view, a stack or an action" aria-label="Go to" role="combobox" aria-expanded="true" aria-controls="pal-list" autocomplete="off">
   <div id="pal-list" role="listbox" aria-label="Results"></div>
 </dialog>
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlg-title">
   <div class="dlg-head"><h3 id="dlg-title"></h3><button class="icon-btn" id="dlg-x" aria-label="Close">✕</button></div>
   <div class="dlg-body" id="dlg-body"></div>
   <div class="dlg-foot" id="dlg-foot"></div>
@@ -569,7 +575,7 @@ async function api(path, options = {}) {
 }
 
 const stackOf = (name) => STACKS.find((s) => s.name === name);
-const errBox = (msg) => `<div class="banner">${esc(msg)}</div>`;
+const errBox = (msg) => `<div class="banner" role="alert">${esc(msg)}</div>`;
 const onTab = (name, tab) => ROUTE.view === 'detail' && ROUTE.name === name && ROUTE.tab === tab;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -619,7 +625,7 @@ function checkFailures(stacks) {
 function toast(msg, kind = 'ok') {
   const t = document.createElement('div');
   t.className = `toast ${kind}`;
-  t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  if (kind === 'bad') t.setAttribute('role', 'alert');   // the others: #toasts is a live region
   t.textContent = msg;
   $('toasts').append(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, kind === 'bad' ? 7000 : 3500);
@@ -635,8 +641,15 @@ function openDialog(title, body, foot = '') {
 const closeDialog = () => { if ($('dlg').open) $('dlg').close(); };
 $('dlg').addEventListener('click', (ev) => { if (ev.target.closest('[data-close]')) closeDialog(); });
 $('dlg-x').addEventListener('click', closeDialog);
+$('dlg').addEventListener('keydown', (ev) => {   // the dialogs have no <form>: Enter in a field presses the main button
+  if (ev.key !== 'Enter' || ev.isComposing || !ev.target.matches('input:not([type=checkbox]):not([type=file])')) return;
+  ev.preventDefault();
+  $('dlg-foot').querySelector('.primary, .danger')?.click();   // a disabled button ignores it
+});
 
+let MENU_ANCHOR = null;   // the focus goes back to it
 function openMenu(anchor, items) {
+  MENU_ANCHOR = anchor;
   const m = $('menu');
   m.innerHTML = items.map((it, i) => it.sep ? '<hr>'
     : `<button role="menuitem" data-i="${i}" class="${it.danger ? 'danger-text' : ''}" ${it.disabled ? 'disabled' : ''}>${esc(it.label)}</button>`).join('');
@@ -650,6 +663,7 @@ function openMenu(anchor, items) {
     const b = e.target.closest('button[data-i]');
     if (!b) return;
     closeMenu();
+    anchor.focus();   // a dialog the item opens gives the focus back to it
     items[+b.dataset.i].run();
   };
   m.querySelector('button:not(:disabled)')?.focus();
@@ -658,7 +672,17 @@ const closeMenu = () => { $('menu').hidden = true; };
 document.addEventListener('click', (e) => {
   if (!$('menu').hidden && !e.target.closest('#menu') && !e.target.closest('[data-act="more"], [data-im], [data-cm]')) closeMenu();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+document.addEventListener('keydown', (e) => {
+  const m = $('menu');
+  if (m.hidden) return;
+  if (e.key === 'Escape' || e.key === 'Tab') { closeMenu(); if (MENU_ANCHOR?.isConnected) MENU_ANCHOR.focus(); return; }   // Tab goes on from there
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const list = [...m.querySelectorAll('button:not(:disabled)')];
+  const at = list.indexOf(document.activeElement);
+  const to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+  list[to]?.focus();
+});
 window.addEventListener('resize', closeMenu);
 window.addEventListener('scroll', closeMenu, true);
 
@@ -840,7 +864,8 @@ function renderBanner() {
   const errs = [];
   if (LOAD_ERROR) errs.push(`The stacks could not be read: ${esc(LOAD_ERROR)}`);
   if (INFO.podmanError) errs.push(`Podman could not be read: ${esc(INFO.podmanError)}`);
-  $('banner').innerHTML = ROUTE.view === 'settings' ? '' : errs.map((e) => `<div class="banner">${e}</div>`).join('');
+  const html = ROUTE.view === 'settings' ? '' : errs.map((e) => `<div class="banner" role="alert">${e}</div>`).join('');
+  if ($('banner').dataset.html !== html) { $('banner').dataset.html = html; $('banner').innerHTML = html; }   // not read out again on every refresh
 }
 
 /** After new data: redraw what is on screen, without touching an open editor. */
@@ -1593,15 +1618,24 @@ async function tabHistory(name, note = '') {
       ${diffHtml(d.diff)}
       <div class="head-actions" style="margin-top:12px;justify-content:flex-end">
         <button class="primary" id="hist-restore" ${d.diff ? '' : 'disabled title="Same as the file now"'}>${live(name) ? 'Restore and update' : 'Restore this version'}</button></div>`;
-    $('hist-restore').addEventListener('click', async () => {
-      $('hist-restore').disabled = true;
-      const andUpdate = live(name);
+    const restore = async (andUpdate, errId) => {
       try {
         const r = await api(`/api/stacks/${enc(name)}/restore`, { method: 'POST', body: JSON.stringify({ version }) });
+        closeDialog();
         toast(`Restored ${r.restored}`);
         tabHistory(name, `Restored ${r.restored}; the file it replaced is in the history too.${andUpdate ? '' : ' The stack gets it when it is created.'}`);
         if (andUpdate) updateAfterSave(name); else load();
-      } catch (e) { $('hist-err').innerHTML = errBox(e.message); $('hist-restore').disabled = false; }
+      } catch (e) {
+        $(errId).innerHTML = errBox(e.message);
+        ($('do-restore') || $('hist-restore')).disabled = false;
+      }
+    };
+    $('hist-restore').addEventListener('click', () => {
+      if (!live(name)) { $('hist-restore').disabled = true; return restore(false, 'hist-err'); }
+      openDialog(`Restore ${d.file}`,
+        `<div id="dlg-err"></div><p>Puts back the version of <b>${esc(d.file)}</b> from ${esc(new Date(d.time).toLocaleString())} and updates <b>${esc(name)}</b> (without a pull).</p>${driftNote(name, true)}`,
+        '<button data-close>Cancel</button><button class="primary" id="do-restore">Restore and update</button>');
+      $('do-restore').addEventListener('click', () => { $('do-restore').disabled = true; restore(true, 'dlg-err'); });
     });
   };
   document.querySelectorAll('.hist-list button').forEach((b) => b.addEventListener('click', () => view(b)));
@@ -1708,7 +1742,11 @@ $('queuebar').addEventListener('click', (ev) => {      // one listener: the list
   const b = ev.target.closest('button');
   if (!b) return;
   if (b.dataset.qcancel) queueCall('/api/queue/cancel', { id: Number(b.dataset.qcancel) });
-  else if (b.hasAttribute('data-qall')) queueCall('/api/queue/cancel', { all: true });
+  else if (b.hasAttribute('data-qall')) {
+    openDialog('Cancel the whole queue?', '<p>Takes out what waits and stops the running command; what it already did stays.</p>',
+      '<button data-close>Keep running</button><button class="danger" id="do-cancel-all">Cancel all</button>');
+    $('do-cancel-all').addEventListener('click', () => { closeDialog(); queueCall('/api/queue/cancel', { all: true }); });
+  }
   else if (b.hasAttribute('data-qclear')) queueCall('/api/queue/clear', {});
 });
 
@@ -1748,7 +1786,7 @@ async function showDelete(name) {
        ${f.hasFolders ? '<div class="warn-note">The folder contains subfolders. If the compose file mounts one of them (for example <code>./data</code>), it holds the application\'s own data, and that goes with the folder.</div>' : ''}
        <p class="muted small">This cannot be undone: the folder is not in git and its history goes with it.</p>
      </div>
-     <label class="field"><span>Type <b>${esc(name)}</b> to confirm</span><input type="text" id="del-name" autocomplete="off" spellcheck="false"></label>`,
+     <label class="field"><span>Type <b>${esc(name)}</b> to confirm</span><input type="text" id="del-name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`,
     '<button data-close>Cancel</button><button class="danger" id="do-delete" disabled></button>');
   const label = () => (live ? ($('del-folder').checked ? 'Delete stack and folder' : 'Delete stack') : 'Delete folder');
   const sync = () => {
@@ -1950,7 +1988,7 @@ function showAdd() {
      <label class="field"><span>Compose file (<code>.yaml</code>, <code>.yml</code>)</span><input type="file" id="add-compose" accept=".yaml,.yml"></label>
      <label class="field"><span>Env file (<code>.env</code>, optional)</span><input type="file" id="add-env" accept=".env"></label>
      <label class="field"><span>Other files (optional: the scripts, JSON/YAML configs and README it uses)</span><input type="file" id="add-other" multiple accept=".yaml,.yml,.sh,.md,.txt,.json"></label>
-     <label class="field"><span>Stack name (also the podman-compose project name)</span><input type="text" id="add-name" placeholder="e.g. my-app" autocomplete="off"></label>
+     <label class="field"><span>Stack name (also the podman-compose project name)</span><input type="text" id="add-name" placeholder="e.g. my-app" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
      <div id="add-pick"></div>`,
     '<button data-close>Cancel</button><button class="primary" id="add-go" disabled>Add stack</button>');
   let pkg = {}; let compose = ''; let env = null;
@@ -2227,11 +2265,12 @@ async function viewContainers() {
       } catch (err) { if ($('dlg').open && $('dlg-err')) $('dlg-err').innerHTML = errBox(err.message); else toast(err.message, 'bad'); }
       reload();
     };
-    if (act === 'remove' || act === 'stop') {
-      openDialog(`${act === 'remove' ? 'Remove' : 'Stop'} ${name}`, `<div id="dlg-err"></div><p>${act === 'remove'
+    if (act === 'restart' || act === 'remove' || act === 'stop') {
+      const word = { restart: 'Restart', remove: 'Remove', stop: 'Stop' }[act];
+      openDialog(`${word} ${name}`, `<div id="dlg-err"></div><p>${act === 'remove'
         ? `Removes the container <b>${esc(name)}</b> (also when it runs). It is not part of a stack.`
-        : `Stops the container <b>${esc(name)}</b> (waiting up to 30 seconds).`}</p>`,
-      `<button data-close>Cancel</button><button class="${act === 'remove' ? 'danger' : 'primary'}" id="c-go">${act === 'remove' ? 'Remove' : 'Stop'}</button>`);
+        : `Stops the container <b>${esc(name)}</b> (waiting up to 30 seconds)${act === 'restart' ? ' and starts it again' : ''}.`}</p>`,
+      `<button data-close>Cancel</button><button class="${act === 'remove' ? 'danger' : 'primary'}" id="c-go">${word}</button>`);
       $('c-go').addEventListener('click', () => { $('c-go').disabled = true; run(); });
       return;
     }
@@ -2491,9 +2530,9 @@ async function viewNetworks() {
   resPage('Networks', 'Podman networks. A protected one or one in use cannot be removed.', 'Create network');
   $('res-add').addEventListener('click', () => {
     openDialog('Create network', `<div id="dlg-err"></div>
-      <label class="field"><span>Name</span><input type="text" id="nw-name" autocomplete="off" spellcheck="false"></label>
-      <label class="field"><span>Subnet (optional, e.g. 10.89.5.0/24)</span><input type="text" id="nw-sub" autocomplete="off"></label>
-      <label class="field"><span>Gateway (optional)</span><input type="text" id="nw-gw" autocomplete="off"></label>`,
+      <label class="field"><span>Name</span><input type="text" id="nw-name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="field"><span>Subnet (optional, e.g. 10.89.5.0/24)</span><input type="text" id="nw-sub" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="field"><span>Gateway (optional)</span><input type="text" id="nw-gw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`,
       '<button data-close>Cancel</button><button class="primary" id="nw-go">Create</button>');
     $('nw-go').addEventListener('click', () => resPost('/api/networks',
       { name: $('nw-name').value.trim(), subnet: $('nw-sub').value.trim(), gateway: $('nw-gw').value.trim() }, 'Network created', viewNetworks));
@@ -2514,7 +2553,7 @@ async function viewVolumes() {
   resPage('Volumes', 'Podman volumes. One in use cannot be removed.', 'Create volume');
   $('res-add').addEventListener('click', () => {
     openDialog('Create volume', `<div id="dlg-err"></div>
-      <label class="field"><span>Name</span><input type="text" id="vl-name" autocomplete="off" spellcheck="false"></label>`,
+      <label class="field"><span>Name</span><input type="text" id="vl-name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`,
       '<button data-close>Cancel</button><button class="primary" id="vl-go">Create</button>');
     $('vl-go').addEventListener('click', () => resPost('/api/volumes', { name: $('vl-name').value.trim() }, 'Volume created', viewVolumes));
   });
@@ -2549,7 +2588,7 @@ async function viewVolumes() {
 function secretDialog(name = '', usedBy = []) {
   const replace = Boolean(name);
   openDialog(replace ? `Replace ${name}` : 'Create secret', `<div id="dlg-err"></div>
-    ${replace ? '' : '<label class="field"><span>Name (as in the compose file\'s <code>secrets:</code>)</span><input type="text" id="sc-name" autocomplete="off" spellcheck="false"></label>'}
+    ${replace ? '' : '<label class="field"><span>Name (as in the compose file\'s <code>secrets:</code>)</span><input type="text" id="sc-name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'}
     <label class="field"><span>Value</span><textarea id="sc-val" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
     <label class="field"><span>…or read it from a file (at most 64 KB)</span><input type="file" id="sc-file"></label>
     <p class="muted small">The value goes to Podman and is never shown again.</p>`,
@@ -2714,7 +2753,7 @@ function showImagesRemove(list) {
 
 function showPull() {
   openDialog('Pull image', `<div id="dlg-err"></div>
-    <label class="field"><span>Image (anonymous pull)</span><input type="text" id="pl-ref" placeholder="docker.io/library/nginx:1.27" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Image (anonymous pull)</span><input type="text" id="pl-ref" placeholder="docker.io/library/nginx:1.27" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
     <p class="muted small">A pull can take minutes. It does not update any stack: <i>Update</i> does that.</p>`,
   '<button data-close>Cancel</button><button class="primary" id="pl-go">Pull</button>');
   $('pl-ref').focus();
@@ -2744,8 +2783,8 @@ async function showImageDetails(img) {
 }
 function showTag(img) {
   openDialog('Tag image', `<div id="dlg-err"></div><p>Adds a name to <code>${esc(img.tags[0] || img.id.slice(0, 12))}</code>.</p>
-    <label class="field"><span>Repository</span><input type="text" id="tg-repo" placeholder="localhost/nginx" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span>Tag</span><input type="text" id="tg-tag" placeholder="keep" autocomplete="off" spellcheck="false"></label>`,
+    <label class="field"><span>Repository</span><input type="text" id="tg-repo" placeholder="localhost/nginx" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="field"><span>Tag</span><input type="text" id="tg-tag" placeholder="keep" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`,
   '<button data-close>Cancel</button><button class="primary" id="tg-go">Tag</button>');
   $('tg-go').addEventListener('click', async () => {
     $('tg-go').disabled = true;
@@ -2904,7 +2943,7 @@ function viewActivity() {
       <select id="act-show" aria-label="Show" style="width:auto">
         <option value="all">All</option><option value="changes">Changes</option><option value="warnings">Warnings</option><option value="failed">Failed</option><option value="sign-ins">Sign-ins</option>
       </select>
-      <input id="act-stack" type="search" placeholder="Stack name" aria-label="Stack" value="${esc(ROUTE.stack || '')}" style="max-width:220px">
+      <input id="act-stack" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" type="search" placeholder="Stack name" aria-label="Stack" value="${esc(ROUTE.stack || '')}" style="max-width:220px">
     </div>
     <div id="act-body"><p class="muted pad">Loading…</p></div>`;
   $('act-reload').addEventListener('click', loadActivity);
@@ -3148,8 +3187,9 @@ function paletteItems(q) {
 function renderPalette() {
   PAL.items = paletteItems($('pal-q').value).slice(0, 40);
   PAL.sel = Math.min(PAL.sel, Math.max(0, PAL.items.length - 1));
-  $('pal-list').innerHTML = PAL.items.length ? PAL.items.map((i, k) => `<button class="pal-item" role="option" data-pal="${k}" aria-selected="${k === PAL.sel}">`
+  $('pal-list').innerHTML = PAL.items.length ? PAL.items.map((i, k) => `<button class="pal-item" role="option" id="pal-${k}" tabindex="-1" data-pal="${k}" aria-selected="${k === PAL.sel}">`
     + `<span>${esc(i.label)}</span><small>${i.kind}</small></button>`).join('') : '<p class="muted small pad">Nothing matches.</p>';
+  $('pal-q').setAttribute('aria-activedescendant', PAL.items.length ? `pal-${PAL.sel}` : '');
   $('pal-list').querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 function openPalette() {

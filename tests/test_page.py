@@ -416,3 +416,14 @@ class LayoutTest(Base):
         sizes = set(re.findall(r'--fs-[a-z0-9]+:\s*([^;]+);', style))
         self.assertTrue(sizes and all(s.endswith('rem') for s in sizes), sizes)
         self.assertLessEqual(len(sizes), 7)   # a scale, not every size its own
+
+    def test_dialogs_confirmations_keyboard_and_screen_reader_support(self):
+        for text in (
+                "$('dlg').addEventListener('keydown'",                  # Enter submits a dialog
+                'id="del-name" autocomplete="off" autocapitalize="none"',
+                "act === 'restart' || act === 'remove'",                 # Containers view asks first
+                'id="do-cancel-all"', 'id="do-restore"',
+                'scroll-padding-bottom', 'safe-area-inset-right',
+                'id="toasts" aria-live="polite"', 'class="banner" role="alert"',
+                'aria-labelledby="dlg-title"', 'aria-activedescendant', "'ArrowDown', 'ArrowUp', 'Home', 'End'"):
+            self.assertIn(text, self.page)
