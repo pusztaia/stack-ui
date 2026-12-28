@@ -1,4 +1,5 @@
 """Image updates: the registry's digest of each image tag against the one the container runs."""
+import http.client
 import json
 import os
 import re
@@ -157,8 +158,8 @@ def check_ref(ref: str, local: set[str], platform: tuple[str, str, str] | None) 
         return (digests, '') if digests else ((), 'the registry sent no digest')
     except urllib.error.HTTPError as exc:
         return (), f'registry: HTTP {exc.code}'
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        return (), f'registry: {exc}'
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException, AttributeError, TypeError, KeyError) as exc:
+        return (), f'registry: {exc}'          # also an answer of another shape: one image fails, not the whole check
 
 
 def stack_images() -> dict[str, list[dict]]:

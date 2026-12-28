@@ -99,6 +99,14 @@ def read_plain(path: Path, limit: int | None = None) -> bytes | None:
         os.close(fd)
 
 
+def read_text_plain(path: Path, errors: str = 'strict') -> str:
+    """read_plain as text; OSError when it gives nothing, like a file that cannot be opened."""
+    data = read_plain(path)
+    if data is None:
+        raise OSError(f'"{path.name}" is a link, no regular file, or larger than {MAX_FILE // 1024} KiB')
+    return data.decode('utf-8', errors)
+
+
 def snapshot(folder: Path, compose_file: str, env_file: str | None) -> dict[str, bytes | None]:
     """{file name: bytes} of the stack's files (compose, env, the others), each read once; None for one that is
     no regular file of a size a stack file may have."""
@@ -124,11 +132,11 @@ def plain_name(name: str) -> bool:
 def stack_files(folder: Path) -> tuple[str, str | None] | None:
     """(compose file, env file or None) of a folder, or None when it is not a stack."""
     manifest = folder / MANIFEST
-    if manifest.is_file():
+    if manifest.is_file():    # (a dangling link is no manifest; read_text_plain refuses one that leads somewhere)
         try:
-            m = json.loads(manifest.read_text(encoding='utf-8'))
+            m = json.loads(read_text_plain(manifest))
             compose, env = str(m['compose']), m.get('env')
-        except (ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
             return None
         env = str(env) if env else None
         if not plain_name(compose) or (env is not None and not plain_name(env)):
@@ -230,8 +238,19 @@ def blocking(name: str, compose_text: str, containers: list[dict] | None = None)
     return [c for c in containers if cname(c) in names and (c.get('Labels') or {}).get(PROJECT_LABEL) != name]
 
 
+def load_yaml(text: str):
+    """yaml.safe_load; ValueError for every way it fails (odd YAML also raises KeyError, AttributeError, ...)."""
+    try:
+        return yaml.safe_load(text)
+    except Exception as exc:   # noqa: BLE001 - PyYAML lets many kinds through; all of them mean: not readable
+        raise ValueError(f'not valid YAML: {str(exc) or type(exc).__name__}') from None
+
+
 def external_secrets(compose_text: str) -> list[str]:
-    data = yaml.safe_load(compose_text) or {}
+    try:
+        data = load_yaml(compose_text) or {}
+    except ValueError:            # plan() names it as the error
+        return []
     declared = data.get('secrets') if isinstance(data, dict) else None
     if not isinstance(declared, dict):
         return []
@@ -262,7 +281,7 @@ def match_owner(*paths: Path) -> None:
         chown(path, info.st_uid, info.st_gid, follow_symlinks=False)   # a link planted there is not chowned through
 
 
-def write_atomic(path: Path, text: str) -> None:
+def write_atomic(path: Path, text: str | bytes, mode: int | None = None) -> None:
     """Replace path with text (LF line ends, the folder's owner): the text goes into a new file of a random name, which
     is renamed over path. A container that mounts the folder can plant a link at a name it can guess; O_EXCL makes
     that fail instead of writing through it, and a link at path itself is replaced, never written through."""
@@ -270,8 +289,10 @@ def write_atomic(path: Path, text: str) -> None:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0)
     fd = os.open(tmp, flags, 0o666)
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as fh:
-            fh.write(text)
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(text if isinstance(text, bytes) else text.encode('utf-8'))
+            if mode is not None:
+                os.fchmod(fh.fileno(), mode)    # on the open file: a chmod by path would follow a link planted there
         match_owner(tmp)
         os.replace(tmp, path)
     except BaseException:
@@ -285,15 +306,23 @@ def write_atomic(path: Path, text: str) -> None:
 # ---------- podman-compose ----------
 
 def plan(folder: Path, compose_file: str, env_file: str | None = None) -> dict:
-    compose = (folder / compose_file).read_text(encoding='utf-8')
     try:
-        env = (folder / env_file).read_text(encoding='utf-8') if env_file else None
+        compose = read_text_plain(folder / compose_file)
+    except OSError as exc:
+        raise ValueError(str(exc)) from None
+    try:
+        env = read_text_plain(folder / env_file) if env_file else None
     except OSError:
         env = None
     containers = pa.containers()
     names = container_names(compose)
-    checks = preflight.check(compose, env, [c for c in containers if not belongs(c, folder.name, names)],
-                             [str(n.get('name')) for n in pa.networks()])
+    try:
+        load_yaml(compose)
+    except ValueError as exc:     # nothing may be changed for a file podman-compose cannot read
+        checks = {'errors': [f'{compose_file} is {exc}'], 'warnings': []}
+    else:
+        checks = preflight.check(compose, env, [c for c in containers if not belongs(c, folder.name, names)],
+                                 [str(n.get('name')) for n in pa.networks()])
     return {'action': 'update' if project_containers(folder.name, containers) else 'create',
             'blocking': blocking(folder.name, compose, containers),
             'missing_secrets': missing_secrets(compose), **checks}
@@ -303,8 +332,8 @@ def in_pod_args(folder: Path, compose_file: str) -> list[str]:
     """No pod per stack (like Docker Compose and Portainer: userns_mode and friends work), unless the compose file
     decides itself with `x-podman: {in_pod: ...}` (the command line would override that)."""
     try:
-        data = yaml.safe_load((folder / compose_file).read_text(encoding='utf-8')) or {}
-    except (OSError, ValueError, yaml.YAMLError):
+        data = load_yaml(read_text_plain(folder / compose_file)) or {}
+    except (OSError, ValueError):
         data = {}
     x_podman = data.get('x-podman') if isinstance(data, dict) else None
     return [] if isinstance(x_podman, dict) and 'in_pod' in x_podman else ['--in-pod', 'false']
@@ -374,7 +403,7 @@ def images_ready(folder: Path, compose_file: str) -> bool:
     """Whether every service's image is already on the host, so that `up` has nothing to download or build. False
     when unsure (a variable or digest in the reference, build:, Podman not answering): `up` then gets the long limit."""
     try:
-        data = yaml.safe_load((folder / compose_file).read_text(encoding='utf-8')) or {}
+        data = load_yaml(read_text_plain(folder / compose_file)) or {}
         have = {tag for image in pa.images() for tag in image.get('RepoTags') or []}
     except (OSError, ValueError, yaml.YAMLError, pa.PodmanError, AttributeError, TypeError):
         return False
@@ -514,8 +543,8 @@ def service_images(folder: Path, compose_file: str, env_file: str | None) -> dic
     raw = read_plain(folder / compose_file)
     env = read_plain(folder / env_file) if env_file else None
     try:
-        data = yaml.safe_load(raw.decode('utf-8')) if raw is not None else None
-    except (UnicodeDecodeError, yaml.YAMLError):
+        data = load_yaml(raw.decode('utf-8')) if raw is not None else None
+    except ValueError:                 # not UTF-8, not YAML
         return None
     if not isinstance(data, dict) or not isinstance(data.get('services'), dict):
         return None
@@ -677,6 +706,14 @@ def save_deployed(folder: Path, compose_file: str, env_file: str | None, log=Non
     drop_legacy_record(folder)
 
 
+def diff_lines(path: Path) -> list[str]:
+    """The file's lines for a diff; one line saying so when something is there that read_plain does not read."""
+    data = read_plain(path)
+    if data is None:
+        return [f'(not read: a link, or larger than {MAX_FILE // 1024} KiB)'] if os.path.lexists(path) else []
+    return data.decode('utf-8', 'replace').splitlines()
+
+
 def deployed_diff(folder: Path, compose_file: str, env_file: str | None, label: str) -> dict | None:
     """The last deploy's files against the folder's (deployed -> label): {'compose', 'env', 'files': {name: diff}}
     (a file new or removed since the deploy diffs from / to empty); None without a record."""
@@ -684,13 +721,10 @@ def deployed_diff(folder: Path, compose_file: str, env_file: str | None, label: 
     if not plain_file(record / compose_file) or (env_file and not plain_file(record / env_file)):
         return None
 
-    def read(path: Path) -> list[str]:
-        return path.read_text(encoding='utf-8', errors='replace').splitlines() if plain_file(path) else []
-
     def udiff(fname: str | None) -> str:
         if not fname:
             return ''
-        return '\n'.join(difflib.unified_diff(read(record / fname), read(folder / fname), f'deployed: {fname}',
+        return '\n'.join(difflib.unified_diff(diff_lines(record / fname), diff_lines(folder / fname), f'deployed: {fname}',
                                               f'{label}: {fname}', lineterm=''))
 
     names = set(stack_file_names(folder, compose_file, env_file)) | set(stack_file_names(record, compose_file, env_file))

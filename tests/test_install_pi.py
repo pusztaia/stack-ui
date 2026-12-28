@@ -26,7 +26,7 @@ FAKES = {
               '  "secret inspect") [ -n "${FAKE_SECRET:-}" ] && exit 0 || exit 1;;\n'
               '  "secret create") cat > "$FAKE_DIR/secret-value"; exit 0;;\n'
               'esac\n[ "$1" = ps ] && echo "${FAKE_PS:-}"\nexit 0\n',
-    'podman-compose': '#!/bin/bash\necho "compose $*" >> "$FAKE_LOG"\n',
+    'podman-compose': '#!/bin/bash\necho "compose $*" >> "$FAKE_LOG"\ncase "$*" in *" up -d"*) exit "${FAKE_UP_EXIT:-0}" ;; esac\n',
     'systemctl': '#!/bin/bash\necho "systemctl $*" >> "$FAKE_LOG"\n',
     'loginctl': '#!/bin/bash\nexit 0\n',
     'curl': '#!/bin/bash\necho 200\n',
@@ -244,6 +244,17 @@ class RemoteScriptTest(Base):
         r = self.run_script('--rootless', '--update')   # not given again: the one in the compose file stays
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('STACK_UI_USERNAME: "admin"', compose.read_text(encoding='utf-8'))
+
+    def test_an_update_recreates_the_container(self):
+        for args in (('--rootless',), ('--rootless', '--update')):
+            r = self.run_script(*args)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('compose -f compose.yaml up -d --force-recreate', self.log.read_text())   # it does not see a new image
+
+    def test_a_failed_up_says_where_to_look(self):
+        r = self.run_script('--rootless', FAKE_UP_EXIT='125')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Look at: podman logs stack-ui', r.stdout)
 
     def test_without_a_user_name_the_value_is_empty(self):
         r = self.run_script('--rootless')

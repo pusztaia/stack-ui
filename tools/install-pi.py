@@ -54,7 +54,7 @@ def hash_password(password: str) -> str:
 
 def render_compose(image: str, bind: str, port: int, hosts: str, proxies: str, hardening: bool) -> str:
     """The compose file; @SOCK@ and @STACKS_DIR@ are filled in on the host (they depend on its Podman and user)."""
-    text = f'''# Written by tools/install-pi.py. Edit freely. To update: podman-compose -f compose.yaml pull, then up -d.
+    text = f'''# Written by tools/install-pi.py. Edit freely. To update: podman-compose -f compose.yaml pull, then up -d --force-recreate.
 services:
   stack-ui:
     image: {image}
@@ -140,7 +140,7 @@ fi
 if $P container exists stack-ui 2>/dev/null; then
   if [ "$UPDATE" != 1 ] || [ ! -f "$INSTALL_DIR/compose.yaml" ]; then
     echo "A container named stack-ui already runs here: nothing was changed."
-    echo "Update your own install with its compose file (podman-compose pull && up -d), or pass --update for one"
+    echo "Update your own install with its compose file (podman-compose pull && up -d --force-recreate), or pass --update for one"
     echo "made by this script ($INSTALL_DIR/compose.yaml)."
     exit 2
   fi
@@ -190,7 +190,7 @@ else
   esac
 fi
 say "Start"
-$C -f compose.yaml up -d
+$C -f compose.yaml up -d --force-recreate || { echo "up failed: the page may be down"; echo "Look at: $P logs stack-ui"; exit 1; }
 code=000
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://$BIND:$PORT/session" || true)

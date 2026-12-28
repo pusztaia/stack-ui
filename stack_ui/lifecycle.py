@@ -143,7 +143,7 @@ def roll_back(folder: Path, compose_file: str, env_file: str | None, write_file,
     pull). The state rolled back from becomes the new point, so the same call leads forward again.
     check(fname, text) is asked about every file that would be written and raises ValueError for one that may not
     be. StackError when there is no point, it cannot be used, a file fails the check or a name cannot be given
-    back: no file has been written then, and the names already moved are put back. services: only these compose
+    back: the files already written and the names already moved are put back. services: only these compose
     services are recreated (a partly stopped stack stays partly stopped)."""
     point = rollback.load(folder)
     if point is None:
@@ -168,6 +168,7 @@ def roll_back(folder: Path, compose_file: str, env_file: str | None, write_file,
     names = {rollback.short_id(i.get('Id')): set(i.get('RepoTags') or []) for i in pa.images()}
     holder = {tag: iid for iid, tags in names.items() for tag in tags}
     moved = []                                  # (repository, tag, the image that held the name)
+    written = []                                # (file, there was one, its bytes; None: not read)
     try:
         for img in point['images']:
             parts = rollback.split_ref(str(img.get('ref') or ''))
@@ -182,12 +183,25 @@ def roll_back(folder: Path, compose_file: str, env_file: str | None, write_file,
             names.setdefault(img['id'], set()).add(name)
             log(f'  {name} is the image {img["id"][:12]} again')
         for fname, text in changed.items():
+            existed = os.path.lexists(folder / fname)
+            before = st.read_plain(folder / fname, 8 * 1024 * 1024)    # as large as write_file replaces
             try:
                 write_file(folder / fname, text)
             except (OSError, ValueError) as exc:
                 raise st.StackError(f'could not write {fname}: {exc}') from None
+            written.append((fname, existed, before))
             log(f'  restored {fname}')
     except st.StackError:
+        for fname, existed, before in reversed(written):
+            try:
+                if not existed:
+                    (folder / fname).unlink()
+                elif before is None:
+                    log(f'  could not put {fname} back: its old text was not read; see .history')
+                else:                               # byte for byte, whatever its encoding
+                    st.write_atomic(folder / fname, before, mode=0o755 if fname.endswith('.sh') else None)
+            except OSError as exc:                  # the first error is the one raised
+                log(f'  could not put {fname} back: {exc}')
         for repo, tag, previous, given in reversed(moved):  # the newer images get their names back: not left unnamed
             try:
                 if previous:

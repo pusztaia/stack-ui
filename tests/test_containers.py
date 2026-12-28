@@ -1,7 +1,10 @@
 import json
 
 from tests.support import Base, compose_yaml, make_stack, fresh_server
+from stack_ui import activity
+from stack_ui import core
 from stack_ui import podman_api as pa
+from stack_ui import stackops
 
 
 class ContainersTest(Base):
@@ -66,6 +69,42 @@ class ContainersTest(Base):
             with self.assertRaises(ValueError):
                 self.ui.container_do({'name': 'stack-ui', 'action': action})
         self.assertEqual(self.rows()['stack-ui']['state'], 'running')
+
+    def test_a_protected_container_is_not_restarted_through_a_stack(self):
+        for name in ('stack-ui', 'other'):   # its own stack, and a stack that only names the container
+            make_stack(self.stacks, name, compose_yaml('stack-ui'))
+            with self.assertRaisesRegex(ValueError, 'protected'):
+                stackops.restart(name, {'container': 'stack-ui'})
+        self.assertFalse([c for c in self.mock.calls if c[1].endswith('/restart')])
+
+    def test_a_deploy_does_not_remove_a_protected_container_in_its_way(self):
+        make_stack(self.stacks, 'other', compose_yaml('stack-ui'))
+        result = stackops.run_deploy('other', False, ['stack-ui'])
+        self.assertFalse(result['ok'])
+        self.assertIn('protected', '\n'.join(result['log']))
+        self.assertIn('stack-ui', self.rows())
+        self.assertFalse(self.compose_calls())
+
+    def test_a_stack_holding_a_protected_container_is_not_stopped(self):
+        make_stack(self.stacks, 'app', compose_yaml('db'))
+        self.mock.add_container('db', project='app')
+        self.patch(core, 'PROTECTED', {'db'})
+        for action in ('stop', 'restart', 'delete'):
+            with self.subTest(action), self.assertRaisesRegex(ValueError, 'protected'):
+                stackops.stack_action('app', action, {'confirm': 'app'})
+        self.assertFalse(self.compose_calls())
+
+    def test_the_api_token_cannot_set_a_protected_secret(self):
+        self.mock.secrets['stack-ui-password'] = b'old'
+        self.addCleanup(setattr, activity.ACTOR, 'source', '')
+        data = {'name': 'stack-ui-password', 'value': 'new', 'replace': True}
+        activity.ACTOR.source = 'script'
+        with self.assertRaisesRegex(ValueError, 'signed in on the page'):
+            self.ui.secret_save(data)
+        self.assertEqual(self.mock.secrets['stack-ui-password'], b'old')
+        activity.ACTOR.source = 'page'
+        self.ui.secret_save(data)
+        self.assertEqual(self.mock.secrets['stack-ui-password'], b'new')
 
     def test_unknown_name_or_action(self):
         for data in ({'name': 'nope', 'action': 'stop'}, {'name': 'web', 'action': 'kill'}):

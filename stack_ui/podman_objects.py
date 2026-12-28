@@ -4,8 +4,7 @@ import os
 import re
 import threading
 
-import yaml
-
+from . import activity
 from . import core
 from . import health as hl
 from . import podman_api as pa
@@ -256,8 +255,8 @@ def secret_refs() -> dict[str, list[str]]:
     refs: dict[str, list[str]] = {}
     for module, compose_file, _ in st.discover():
         try:
-            names = st.external_secrets((module / compose_file).read_text(encoding='utf-8'))
-        except (OSError, ValueError, yaml.YAMLError):
+            names = st.external_secrets(st.read_text_plain(module / compose_file))
+        except (OSError, ValueError):
             continue
         for s in names:
             refs.setdefault(s, []).append(module.name)
@@ -283,6 +282,8 @@ def secret_save(data: dict) -> dict:
     value = data.get('value')
     if not isinstance(value, str):
         raise ValueError('the secret value must be text')
+    if name in PROTECTED_SECRETS and activity.ACTOR.source == 'script':   # the token opens the API, never the page
+        raise ValueError(f'"{name}" is protected: it is set only signed in on the page, not with the API token')
     with operation('secret', f'secret {name}'):
         pa.create_secret(name, value.encode('utf-8'), bool(data.get('replace')))
     return {'name': name, 'usedBy': secret_refs().get(name, [])}

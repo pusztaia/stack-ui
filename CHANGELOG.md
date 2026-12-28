@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Security: a protected container is no longer restarted through a stack's restart (the page itself, `STACK_UI_PROTECTED`).
+- Security: one address holds at most 16 connections, so a single machine cannot lock the page out. Name a reverse proxy in
+  `STACK_UI_TRUSTED_PROXIES`, or every visitor behind it shares those 16.
+- Updating the page: `tools/install-pi.py` and the HOWTO use `up -d --force-recreate`; without it the old container kept
+  running after the pull.
+- Security: the API token can no longer set a protected secret (the page's password).
+- A compose file that is not valid YAML no longer makes the update dialog answer 500.
+- An odd answer of one registry fails the check of that image only, not the whole update check.
+- Security: stack files (`stack.json`, the compose and env file) are read with a size limit and without following a link.
+- A roll back that cannot write a file puts the files it already wrote back.
+- Security: a saved script's mode is set on the new file, not by its path (which could be swapped for a link).
+- Security: a protected container is no longer removed by a deploy that finds it in its way, nor stopped, restarted or
+  deleted with another stack that holds it.
+- Odd YAML in one stack's compose file or `stack.json` is an error of that stack, not of every list; a deploy refuses a
+  compose file that is not valid YAML before it changes anything.
+
 ## 1.2.0
 
 - Security: the copy kept in a stack's `.history` folder is never written through a link. A container that mounts its stack's

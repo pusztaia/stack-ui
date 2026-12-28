@@ -1,4 +1,5 @@
 
+import shutil
 from tests.support import Base, make_stack, fresh_server
 from stack_ui import preflight as pf
 from stack_ui import lifecycle
@@ -170,6 +171,22 @@ class UnsetVariableTest(Base):
 class DeployTest(Base):
     def stack(self, compose=NET, env='TZ=Europe/Budapest\n'):
         return make_stack(self.stacks, 'web', compose, env=env)
+
+    def test_a_compose_file_that_is_not_yaml_still_gets_a_plan(self):
+        p = st.plan(self.stack('services:\n  web: [unclosed\n'), 'compose.yaml', '.env')
+        self.assertEqual(p['missing_secrets'], [])
+        self.assertIn('not valid YAML', p['errors'][0])
+
+    def test_yaml_that_breaks_the_loader_in_other_ways_is_an_error_too(self):
+        for text in ('x: !!timestamp abc\n', 'x: !!bool maybe\n', 'x: ' + '[' * 100000):
+            with self.subTest(text[:20]):
+                f = self.stack(text)
+                self.assertEqual(st.external_secrets(text), [])
+                self.assertEqual(st.in_pod_args(f, 'compose.yaml'), ['--in-pod', 'false'])
+                self.assertIn('not valid YAML', st.plan(f, 'compose.yaml', '.env')['errors'][0])
+                shutil.rmtree(f)
+        (f := self.stack()).joinpath('stack.json').write_bytes(b'[' * 200000)
+        self.assertIsNone(st.stack_files(f))
 
     def test_plan_lists_the_problems(self):
         f = self.stack()

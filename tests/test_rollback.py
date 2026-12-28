@@ -277,6 +277,42 @@ class RollBackTest(RollbackBase):
         self.assertEqual([c[-3:] for c in self.compose_calls()], [['up', '-d', '--force-recreate']])   # no pull
         self.assertEqual((st.record_dir(self.folder) / 'compose.yaml').read_text(encoding='utf-8'), V1)
 
+    def test_a_failed_second_write_puts_the_first_file_back(self):
+        (self.folder / '.env').write_bytes(b'TZ=UTC\n')
+        self.update_to_v2()
+        before = {n: (self.folder / n).read_bytes() for n in ('compose.yaml', '.env')}
+        written = []
+
+        def write_file(path, text):
+            written.append(path.name)
+            if len(written) == 2:
+                raise OSError('disk full')
+            self.ui.write_file(path, text)
+
+        with self.assertRaisesRegex(st.StackError, 'disk full'):
+            lifecycle.roll_back(self.folder, 'compose.yaml', '.env', write_file, self.said.append)
+        self.assertEqual({n: (self.folder / n).read_bytes() for n in before}, before)
+
+    def test_a_big_or_not_utf8_file_is_put_back_byte_for_byte(self):
+        (self.folder / '.env').write_bytes(b'TZ=UTC\n')
+        self.update_to_v2()
+        odd = b'# \xe9 ' + b'x' * st.MAX_FILE + b'\r\nTZ=UTC\n'
+        (self.folder / '.env').write_bytes(odd)                     # written first by the roll back
+
+        written = []
+
+        def write_file(path, text):      # the second file cannot be written, whichever it is
+            written.append(path.name)
+            if len(written) == 2:
+                raise OSError('disk full')
+            self.ui.write_file(path, text)
+
+        before = {'.env': odd, 'compose.yaml': (self.folder / 'compose.yaml').read_bytes()}
+        with self.assertRaisesRegex(st.StackError, 'disk full'):
+            lifecycle.roll_back(self.folder, 'compose.yaml', '.env', write_file, self.said.append)
+        self.assertEqual(written[0], '.env', self.said)
+        self.assertEqual({n: (self.folder / n).read_bytes() for n in before}, before)
+
     def test_the_point_now_describes_the_state_rolled_back_from(self):
         self.update_to_v2()
         self.roll_back()

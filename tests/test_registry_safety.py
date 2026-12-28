@@ -1,3 +1,4 @@
+import http.client
 import urllib.error
 import urllib.request
 
@@ -41,6 +42,20 @@ class RegistrySafetyTest(Base):
         digests, message = self.ui.check_ref('nginx:latest', set(), None)
         self.assertEqual(digests, ())
         self.assertIn('not allowed', message)
+
+    def test_an_odd_answer_fails_that_image_only(self):
+        def cut_off(url, token, method):
+            raise http.client.IncompleteRead(b'')
+
+        index = next(iter(self.ui.registry.INDEX_TYPES))
+        answers = {'a list for an index': lambda url, token, method: ('sha256:x', index, b'[]'),
+                   'a cut off body': cut_off}
+        for label, fetch in answers.items():
+            with self.subTest(label):
+                self.patch(self.ui.registry, 'registry_fetch', fetch)
+                digests, message = self.ui.check_ref('nginx:latest', set(), ('linux', 'arm64', ''))
+                self.assertEqual(digests, ())
+                self.assertTrue(message.startswith('registry: '), message)
 
     def test_a_basic_challenge_and_an_http_error_are_named(self):
         def basic(url, token, method):

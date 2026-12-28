@@ -259,7 +259,8 @@ It sends the stack's other files too, and lists the files that exist only on the
 they are not needed).
 
 The token opens the API but not the page, and not the settings, the schedule, the backup or the automatic-update
-switches. The Activity log shows its changes as *script*.
+switches, and it cannot set a protected secret such as the page's password. It can still deploy any compose file, so it
+is as powerful as root on the host: keep it like a password. The Activity log shows its changes as *script*.
 
 ## 16. Update Stack UI itself
 
@@ -269,7 +270,7 @@ From your computer:
 python tools\install-pi.py ubuntu@192.0.2.10 --update
 ```
 
-or on the host, in the folder of its compose file: `podman-compose pull && podman-compose up -d` (with `sudo` when
+or on the host, in the folder of its compose file: `podman-compose pull && podman-compose up -d --force-recreate` (with `sudo` when
 rootful). The tag `:1` follows every 1.x release; pin `:1.1.19` for a fixed version. The page cannot update its own
 stack (it is protected).
 
@@ -384,6 +385,8 @@ The details behind the steps above.
 
 ### How stacks are found
 
+A `stack.json` that is a link is not followed, and a stack file over 512 KiB is not read.
+
 A stack is a direct subfolder of `STACKS_DIR` named like a podman-compose project (lowercase letters, digits, `-`
 and `_`) that holds a compose file:
 
@@ -430,7 +433,7 @@ put it behind a reverse proxy with HTTPS.
 **Rootless:** the same without `sudo`: `systemctl --user enable --now podman.socket`, and in the compose file use
 the commented socket line (`/run/user/<your UID>/podman/podman.sock`).
 
-Updates: `podman-compose -f compose.example.yaml pull && podman-compose -f compose.example.yaml up -d`. The tag
+Updates: `podman-compose -f compose.example.yaml pull && podman-compose -f compose.example.yaml up -d --force-recreate`. The tag
 `:1` follows every 1.x release, `:1.1` only the 1.1.x ones; pin `:1.1.0` for a fixed version.
 
 #### From another computer (Windows PowerShell, macOS, Linux)
@@ -474,6 +477,7 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   (`STACK_UI_ALLOWED_HOSTS`). With `STACK_UI_USERNAME` set it asks for that user name too. Five wrong sign-ins
   lock an address out for a few minutes. Every sign-in (right, wrong, locked out) is in the Activity log with the
   address it came from, never with what was typed.
+- One address holds at most 16 open connections (64 in all); a trusted proxy is not limited per address.
 - The port binds to `127.0.0.1` by default. Use HTTPS (a reverse proxy) when you open it on a network.
 - Env files must not hold secrets: a save or an upload with a non-empty `*TOKEN` / `*PASSWORD` / `*SECRET` /
   `*API_KEY` variable is refused. Give a stack a secret as a Podman secret: in its compose file
@@ -497,7 +501,7 @@ devices or ports below 1024 — and then remember that this page is as powerful 
 | `STACK_UI_PROTECTED_NETWORKS` | `podman` | networks that are never removed |
 | `STACK_UI_HEALTH_PATHS` | — | More paths whose file system the Health page shows (comma separated; they must be mounted into the container) |
 | `STACK_UI_PROTECTED_SECRETS` | — | Podman secrets that are never removed (besides `stack-ui-password`) |
-| `STACK_UI_TRUSTED_PROXIES` | — | addresses / networks of the reverse proxies in front of the page (e.g. `172.18.0.0/16`): their `X-Forwarded-For` tells the login throttle who the client is; without it every client behind a proxy counts as the proxy |
+| `STACK_UI_TRUSTED_PROXIES` | — | addresses / networks of the reverse proxies in front of the page (e.g. `172.18.0.0/16`): their `X-Forwarded-For` tells the login throttle who the client is; without it every client behind a proxy counts as the proxy, and they share its 16 connections |
 | `STACK_UI_UP_TIMEOUT` | `300` | seconds a `podman-compose` `up` / `start` / `stop` / `down` may run before it is ended (at least 30) |
 | `STACK_UI_IGNORE` | — | folders of `STACKS_DIR` that are not stacks |
 | `STACK_UI_HIDE_UNDEPLOYED` | `false` | `true`: the Stacks page lists only the stacks that have containers (a new one shows up once created; its own page opens after *Add stack*) |

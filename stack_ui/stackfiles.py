@@ -199,9 +199,7 @@ def write_file(path: Path, text: str) -> None:
         raise ValueError(f'"{path.name}" is a link: remove the link on the host first')
     if path.is_file():
         backup(path)
-    st.write_atomic(path, text)
-    if path.name.endswith('.sh'):
-        os.chmod(path, 0o755)
+    st.write_atomic(path, text, mode=0o755 if path.name.endswith('.sh') else None)
 
 
 def files(name: str) -> dict:

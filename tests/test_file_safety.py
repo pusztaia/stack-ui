@@ -2,6 +2,7 @@
 folder can plant one: the page writes as root), and a file that is not UTF-8 text (an old editor, a container)."""
 import json
 import os
+import stat
 import unittest
 from datetime import datetime
 
@@ -191,3 +192,44 @@ class NotUtf8Test(Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BigAndLinkedFileTest(Base):
+    """A container that mounts its folder can leave a huge (sparse) file or a link where the page reads."""
+
+    def setUp(self):
+        super().setUp()
+        self.ui = fresh_server()
+        self.folder = make_stack(self.stacks, 'web', compose_yaml('web'))
+
+    def too_big(self, name):
+        (self.folder / name).write_bytes(b'#' * (st.MAX_FILE + 1))
+
+    def test_a_huge_manifest_is_not_read(self):
+        (self.folder / 'stack.json').write_bytes(b'{"compose": "compose.yaml"}' + b' ' * st.MAX_FILE)   # valid JSON
+        self.assertIsNone(st.stack_files(self.folder))
+
+    def test_a_linked_manifest_is_not_followed(self):
+        (self.tmp / 'm.json').write_bytes(b'{"compose": "compose.yaml"}')
+        link(self.tmp / 'm.json', self.folder / 'stack.json')
+        self.assertIsNone(st.stack_files(self.folder))
+
+    def test_a_huge_compose_file_stops_its_own_plan_only(self):
+        make_stack(self.stacks, 'good', compose_yaml('good'))
+        self.too_big('compose.yaml')
+        with self.assertRaisesRegex(ValueError, 'larger than'):
+            st.plan(self.folder, 'compose.yaml', '.env')
+        self.ui.secret_list()
+        self.assertEqual(st.in_pod_args(self.folder, 'compose.yaml'), ['--in-pod', 'false'])
+
+    def test_the_diffs_do_not_read_a_huge_file(self):
+        st.save_deployed(self.folder, 'compose.yaml', None)
+        self.too_big('compose.yaml')
+        diff = st.deployed_diff(self.folder, 'compose.yaml', None, 'folder')
+        self.assertNotIn('+####', diff['compose'])
+
+    def test_the_mode_of_a_script_is_never_set_by_path(self):
+        self.patch(os, 'chmod', lambda *a, **k: self.fail('chmod by path follows a link'))
+        self.ui.write_file(self.folder / 'run.sh', 'echo hi\n')
+        if os.name != 'nt':
+            self.assertEqual(stat.S_IMODE((self.folder / 'run.sh').stat().st_mode), 0o755)

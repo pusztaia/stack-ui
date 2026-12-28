@@ -66,6 +66,7 @@ ICON = HERE / 'icons' / 'icon.svg'
 TOUCH_ICON = HERE / 'icons' / 'apple-touch-icon.png'   # Safari (Add to Dock / Home Screen) takes no SVG: icon.svg on a square, 180 px
 MAX_BODY = 1024 * 1024
 MAX_CONNECTIONS = 64     # open connections at once (each is a thread)
+MAX_PER_ADDRESS = 16     # of them, from one address that is no trusted proxy (a browser uses at most 6)
 REQUEST_TIMEOUT = 30
 SHUTDOWN_WAIT = 8        # seconds a stop waits for a change (deploy, pull, ...) in progress; podman kills after 10
 SESSION_HOURS = 12
@@ -289,17 +290,36 @@ class Server(ThreadingHTTPServer):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
         self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self.open_from: dict[str, int] = {}     # address -> its open connections
+        self.open_lock = threading.Lock()
 
     def process_request(self, request, client_address):
-        if not self.slots.acquire(blocking=False):
-            return self.shutdown_request(request)
-        super().process_request(request, client_address)
+        address = client_address[0]
+        parsed = plain_address(address)
+        proxy = parsed is not None and any(parsed in n for n in Config.trusted_proxies)   # every client behind it
+        # shortcut: a per-address cap, no overall deadline for the headers; add one if several addresses trickle
+        with self.open_lock:
+            if (not proxy and self.open_from.get(address, 0) >= MAX_PER_ADDRESS) or not self.slots.acquire(blocking=False):
+                return self.shutdown_request(request)
+            self.open_from[address] = self.open_from.get(address, 0) + 1
+        try:
+            super().process_request(request, client_address)
+        except BaseException:       # no thread started (a process limit): its place is free again
+            self.give_back(address)
+            raise
+
+    def give_back(self, address: str) -> None:
+        with self.open_lock:
+            left = self.open_from.pop(address) - 1
+            if left:
+                self.open_from[address] = left
+            self.slots.release()
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self.slots.release()
+            self.give_back(client_address[0])
 
 
 class Handler(BaseHTTPRequestHandler):

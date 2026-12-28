@@ -253,14 +253,11 @@ def problems(folder: Path, compose_file: str, env_file: str | None, point: dict)
 
 def diff(folder: Path, compose_file: str, env_file: str | None, point: dict) -> dict:
     """The folder's files against the point's (now -> rollback), in the shape of stacks.deployed_diff."""
-    def read(path: Path) -> list[str]:
-        return path.read_text(encoding='utf-8', errors='replace').splitlines() if st.plain_file(path) else []
-
     def udiff(fname: str | None) -> str:
         if not fname:
             return ''
         then = point['files'][fname].splitlines() if fname in point['files'] else []
-        return '\n'.join(difflib.unified_diff(read(folder / fname), then, f'now: {fname}', f'rollback: {fname}',
+        return '\n'.join(difflib.unified_diff(st.diff_lines(folder / fname), then, f'now: {fname}', f'rollback: {fname}',
                                               lineterm=''))
     # (only the files the roll back writes: one that is in the folder alone stays as it is)
     others = set(point['files']) - {compose_file, env_file}

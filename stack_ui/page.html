@@ -1325,7 +1325,7 @@ function tabSummary(name) {
       <span class="k-cpu small">${usageOf(c.name) ? fmtCpu(usageOf(c.name).cpu) : '—'}</span>
       <span class="k-mem">${memTag(usageOf(c.name))}</span>
       <span class="k-upd">${updTag(c.name)}</span>
-      <span class="k-act r">${INFO.podman ? `<button class="small" data-act="logs" data-container="${esc(c.name)}">${icon('logs')}Logs</button>` : ''}<button class="small" data-act="restart" data-name="${esc(name)}" data-container="${esc(c.name)}">${icon('refresh')}Restart</button></span>
+      <span class="k-act r">${INFO.podman ? `<button class="small" data-act="logs" data-container="${esc(c.name)}">${icon('logs')}Logs</button>` : ''}${s.protected ? '' : `<button class="small" data-act="restart" data-name="${esc(name)}" data-container="${esc(c.name)}">${icon('refresh')}Restart</button>`}</span>
     </div>`).join('');
   const none = st ? 'The stack has no container. <i>Update</i> starts them again.'
     : 'The stack is not deployed yet: <i>Create</i> starts it.';

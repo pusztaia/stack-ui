@@ -1,4 +1,5 @@
 import socket
+import socketserver
 import threading
 import time
 
@@ -47,6 +48,49 @@ class ConnectionLimitsTest(Base):
             started = time.time()
             self.assertEqual(s.recv(200), b'')     # closed by the server, no answer
             self.assertLess(time.time() - started, 4)
+
+    def closed(self, port) -> bool:
+        with socket.create_connection(('127.0.0.1', port), timeout=5) as s:
+            try:
+                s.sendall(b'GET /session HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')
+                return s.recv(200) == b''
+            except ConnectionError:                    # (Windows reports it as an abort)
+                return True
+
+    def hold(self, port, count: int) -> list:
+        held = [socket.create_connection(('127.0.0.1', port), timeout=5) for _ in range(count)]
+        self.addCleanup(lambda: [s.close() for s in held])
+        self.wait_for(lambda: self.server.slots._value == self.ui.MAX_CONNECTIONS - count, 'taking the connections')
+        return held
+
+    def test_one_address_cannot_take_every_connection(self):
+        self.patch(self.ui, 'MAX_PER_ADDRESS', 2)
+        self.patch(self.ui.Handler, 'timeout', 5)
+        port = self.start()
+        held = self.hold(port, 2)
+        self.assertTrue(self.closed(port))
+        held[0].close()
+        self.wait_for(lambda: self.server.slots._value == self.ui.MAX_CONNECTIONS - 1, 'freeing one')
+        self.assertFalse(self.closed(port))
+
+    def test_a_trusted_proxy_is_not_limited_per_address(self):
+        self.patch(self.ui, 'MAX_PER_ADDRESS', 2)
+        self.patch(self.ui.Config, 'trusted_proxies', self.ui.parse_proxies('127.0.0.1'))
+        self.patch(self.ui.Handler, 'timeout', 5)
+        port = self.start()
+        self.hold(port, 2)
+        self.assertFalse(self.closed(port))
+
+    def test_a_thread_that_cannot_start_gives_its_place_back(self):
+        server = self.ui.Server(('127.0.0.1', 0), self.ui.Handler)
+        self.addCleanup(server.server_close)
+
+        def no_thread(*args):
+            raise RuntimeError("can't start new thread")
+        self.patch(socketserver.ThreadingMixIn, 'process_request', no_thread)
+        with self.assertRaises(RuntimeError):
+            server.process_request(None, ('127.0.0.1', 1))
+        self.assertEqual((server.open_from, server.slots._value), ({}, self.ui.MAX_CONNECTIONS))
 
     def test_open_connections_are_limited(self):
         self.patch(self.ui, 'MAX_CONNECTIONS', 2)

@@ -12,6 +12,7 @@ from . import rollback
 from . import schedule
 from . import stacks as st
 from .core import FILES_LOCK, HIDE_UNDEPLOYED, NotDeployed, deployed, find_module, operation, refuse_protected, require_podman_state, self_projects, snapshot
+from .podman_objects import is_protected
 from .stackfiles import check_compose, check_env, check_stack_file, pin_manifest, write_file
 
 def overview() -> dict:
@@ -125,6 +126,10 @@ def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = Fal
 
     def approve(containers: list[dict]) -> bool:
         wanted = {st.cname(c) for c in containers}
+        kept = sorted(st.cname(c) for c in containers if is_protected(c, self_projects()))
+        if kept:
+            log.append('Not removed, because it is protected: ' + ', '.join(kept))
+            return False
         if wanted <= set(remove):
             return True
         log.append('Not removed, because the page did not confirm: ' + ', '.join(sorted(wanted - set(remove))))
@@ -277,6 +282,11 @@ def stack_action(name: str, action: str, data: dict) -> dict:
         live = deployed(name, require_podman_state())
         if not live and not remove_folder:
             raise NotDeployed(name)
+        if live and action != 'start':
+            names = st.container_names_of(folder, compose_file)
+            kept = sorted(st.cname(c) for c in pa.containers() if st.belongs(c, name, names) and is_protected(c, self_projects()))
+            if kept:
+                raise ValueError(f'"{name}" holds a protected container ({", ".join(kept)}): it is not stopped, restarted or deleted from here')
         if live:
             lifecycle.stack_action(folder, compose_file, env_file, action, log=lambda _: None)
         if remove_folder:
@@ -299,5 +309,7 @@ def restart(name: str, data: dict) -> dict:
         found = next((c for c in pa.containers() if st.cname(c) == wanted and st.belongs(c, name, names)), None)
         if found is None:
             raise ValueError(f'"{wanted}" is not a container of {name}')
+        if is_protected(found, self_projects()):
+            raise ValueError(f'"{wanted}" is protected (this page itself, or STACK_UI_PROTECTED): it is not restarted from here')
         pa.container_action(str(found['Id']), 'restart')
     return {'restarted': wanted}
