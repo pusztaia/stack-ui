@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
 - Security: a stack that holds a protected container is not redeployed, rolled back or updated by the schedule; that
   container gets no Restart button.
