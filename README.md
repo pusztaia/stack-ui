@@ -21,6 +21,25 @@ write it.
 **How to use it:** [docs/HOWTO.md](docs/HOWTO.md), step by step, with the reference (every feature, the
 configuration, security, backup) at its end.
 
+## Screenshots
+
+With demo data.
+
+<p align="center"><img src="docs/screenshots/stacks.png" width="860" alt="The Stacks view: five running stacks with their containers, memory, deploy state and an available image update."></p>
+<p align="center">
+<img src="docs/screenshots/links.png" width="425" alt="The Links view: every published web port of the host, grouped by stack.">
+<img src="docs/screenshots/resources.png" width="425" alt="The Resources view: CPU and memory of the host and of each container.">
+</p>
+<p align="center"><img src="docs/screenshots/files.png" width="860" alt="A stack's Files tab: the compose and env editor with line numbers and colours."></p>
+
+On a phone:
+
+<p align="center">
+<img src="docs/screenshots/phone-stacks.png" width="270" alt="The Stacks view on a phone, with the bottom menu bar.">
+<img src="docs/screenshots/phone-containers.png" width="270" alt="The Containers view on a phone, as cards.">
+<img src="docs/screenshots/phone-links.png" width="270" alt="The Links view on a phone.">
+</p>
+
 ## Install
 
 From your computer, over SSH (Python 3.14+; put in your own user and host):
