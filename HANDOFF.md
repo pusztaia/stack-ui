@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2027-01-01, after 1.2.4)
+# Handoff: Stack UI (2027-01-01, after 1.2.7)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,18 +6,24 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.2.4** (tag `v1.2.4`, commit `2b90214`, image on ghcr.io, GitHub release marked Latest). Nothing
-  under `## Unreleased`. Only `main` exists. The next release is 1.2.5 (after X.Y.20 comes X.(Y+1).0).
-- The owner installs it with `python stacks\stack-ui\install-stack-ui.py`; not confirmed that the Pi runs 1.2.4.
+- Latest release: **1.2.7** (tag `v1.2.7`, commit `c418b14`, image on ghcr.io, GitHub release marked Latest). Nothing
+  under `## Unreleased`. Only `main` exists. The next release is 1.2.8 (after X.Y.20 comes X.(Y+1).0).
+- The owner installs it with `python stacks\stack-ui\install-stack-ui.py`. Their install pins the exact image tag
+  (local config): set it to the new version after every release, or the Pi stays on the old one. Not confirmed that
+  the Pi runs 1.2.7.
 - Untracked: `backup/` (not ours: leave it alone, never commit it).
-- Last runs: 788 tests OK on Windows (35 skipped) and on Linux (`--wsl`); ruff clean.
-- CI: `test.yml` runs on branch pushes and pull requests, `release.yml` on a tag (it calls `test.yml`). `test.yml`
-  extracts the page's script itself ("page script syntax"): a change to the `<script>` tag must reach it, the local
-  suite does not run that step.
+- Last runs: 798 tests OK on Windows (35 skipped) and on Linux (`--wsl`, 1 skipped: no QR decoder there); ruff clean.
+- CI: `test.yml` on branch pushes and pull requests, `release.yml` on a tag (it calls `test.yml`), `scan.yml` weekly
+  and by hand (`gh workflow run scan.yml`, last run green). `test.yml` extracts the page's script itself ("page
+  script syntax"): a change to the `<script>` tag must reach it, the local suite does not run that step.
+- GitHub: Dependabot security updates and CodeQL (default setup) are on. Open CodeQL alerts in the app code, judged
+  false positives or intended: `js/xss-through-dom` (the editor's highlighter escapes), clear-text logging in
+  `tools/install-pi.py`, clear-text storage in `rollback.py`; the many in `tests/` are test data. Three Dependabot
+  PRs are open (pyyaml, ruff, python-dotenv): merging is the owner's word.
 - Docs: `docs/HOWTO.md` is the user guide; the README is a short overview with desktop screenshots
   (`docs/screenshots/`, demo data). A feature change updates the HOWTO.
 
-## 1.2.0 – 1.2.4 (CHANGELOG.md has the list)
+## 1.2.0 – 1.2.7 (CHANGELOG.md has the list)
 
 - 1.2.0: the `.history` link fix and the second UI round. 1.2.1 / 1.2.2: security and review fixes (protected
   containers and secrets, connections per address, size-limited link-safe reads). 1.2.3: confirmations, keyboard,
@@ -25,9 +31,19 @@ never committed); this file only says where the work stands.
 - 1.2.4, compose risks: `preflight._risks` (privileged, `pid: host`, dangerous capabilities, unconfined
   seccomp / apparmor, disk devices, system folders, sockets, the stacks folder; `extends` / `include` only reported).
   `stacks.plan` marks each `new` against the last deploy's record; the dialog lists them and asks for a tick on a new
-  one. A page warning only: bulk *Update* and the script log it and go on.
+  one. Since 1.2.5 the server enforces it (`lifecycle.deploy(refuse_new_risks=...)`, checked again on the files right
+  before `up`): only the dialog (`acceptRisks`, page session) deploys a new one; bulk *Update* and the API token are
+  refused.
 - 1.2.4, CSP: `Handler.send_page` puts a per-request nonce into `__NONCE__` (page and sign-in page); `img-src` allows
   http / https for the Links icons. Not seen: an external icon loading under it.
+- 1.2.5, two-step sign-in: TOTP in `auth.py` (`two_step`, `use_code`; a code works once, one step early or late),
+  secret in `settings.json` (so backups hold it; lost phone: delete `totp_secret` there). The sign-in page shows the
+  code field only when it is on; the installer asks for the code when it has to make a new API token. 1.2.7 adds a QR
+  code to the setup: `stack_ui/qr.py` (fixed version 5-L, mask 0, no dependency; `tests/test_qr.py` reads it back
+  with zxing-cpp where installed, else compares with the accepted code).
+- 1.2.5 / 1.2.6, image: `apt-get upgrade` in the Dockerfile, Python 3.14.11. `.grype.yaml` leaves out the Go stdlib
+  inside Debian's `podman-remote` (no release of ours can fix it): remove it when Debian rebuilds podman. A red scan
+  means a fix exists: bump the base image digest or just release again.
 
 ## In progress: backup of a stack's data (brainstorming, no design doc yet)
 
@@ -43,8 +59,8 @@ never committed); this file only says where the work stands.
 
 - The update check felt slow on the Pi: each registry answered in 0.8–1.5 s. Waiting for the owner's timing of
   `registry.stack_images()` and `registry.updates(True)` and how long *Checking…* stays.
-- Security ideas offered: HTTPS (reverse proxy; the owner had dropped it), the API token refused for a deploy with a
-  new compose risk.
+- Security idea offered and not taken: HTTPS (a reverse proxy; the owner had dropped it). Without it a session can
+  be read on the local network, two-step sign-in or not.
 - Feature ideas offered: a "what takes the space" view, CPU / memory / temperature history, a notice of a new Stack UI
   version.
 - **Jellyfin and qBittorrent icons still missing on the Pi** (after 1.1.11). Waiting for the owner's output of

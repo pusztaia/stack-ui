@@ -10,7 +10,8 @@ The page's own state lives in `STACK_UI_DATA`, never in a stack's folder: a cont
 write it.
 
 - **Stacks:** create, edit (every save versioned, a diff first), update only what changed, roll back, start / stop /
-  restart in a queue, delete; checks before a deploy.
+  restart in a queue, delete; checks before a deploy, with a warning for settings that give a container control of
+  the host.
 - **Image updates:** a daily check against the registries; *Automatic update* per stack, rolled back when it fails.
 - **Links:** every published web port of the host in one place, with hidden and added links.
 - **Containers, Images, Networks, Volumes, Secrets, Logs:** the usual Podman objects; old images freed safely.
@@ -49,7 +50,16 @@ Then open `http://<host>:8770`. By hand on the host, rootless, behind a reverse 
 
 Whoever controls the page controls your containers: with rootful Podman that is root on the host. Off loopback it
 needs a password, and it answers only to the names in `STACK_UI_ALLOWED_HOSTS`; use HTTPS (a reverse proxy) on a
-network. Env files must not hold secrets: use Podman secrets. Details: [docs/HOWTO.md](docs/HOWTO.md#security).
+network.
+
+- **Two-step sign-in** (optional): a code from an authenticator app besides the password, set up in *Settings* by
+  scanning a QR code.
+- A new setting that gives a container control of the host (privileged, the Podman socket, a system folder, …) is
+  deployed only from the page's dialog, after a tick; not by *Update* for several stacks or by a script.
+- Env files must not hold secrets: use Podman secrets.
+- The published image is built with Debian's security updates and checked for known vulnerabilities every week.
+
+Details: [docs/HOWTO.md](docs/HOWTO.md#security).
 
 ## Development
 
