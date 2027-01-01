@@ -1,0 +1,8 @@
+# The weekly image scan (.github/workflows/scan.yml).
+# Left out: the Go standard library inside Debian's podman-remote. Debian ships it built with an older Go, so no
+# release of ours can fix these, and a scan that always fails is not read. It also hides new ones: remove this when
+# Debian rebuilds podman.
+ignore:
+  - package:
+      name: stdlib
+      type: go-module
