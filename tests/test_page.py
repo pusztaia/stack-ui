@@ -403,7 +403,7 @@ class LayoutTest(Base):
 
     def test_the_theme_is_set_before_the_page_is_drawn(self):
         # set at the end of the script, a saved light theme flashed dark first
-        boot = self.page.index('<script id="theme-boot">')
+        boot = self.page.index('<script id="theme-boot"')
         self.assertLess(boot, self.page.index('<style>'))
         script = self.page[boot:self.page.index('</script>', boot)]
         self.assertIn("localStorage.getItem('stack-ui-theme')", script)

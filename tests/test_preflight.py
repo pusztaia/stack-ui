@@ -165,7 +165,7 @@ class UnsetVariableTest(Base):
         self.assertEqual(len([w for w in r['warnings'] if '${P}' in w or ' P ' in w]), 1)
 
     def test_not_yaml_is_left_to_podman_compose(self):
-        self.assertEqual(pf.check('services: [', None, [], []), {'errors': [], 'warnings': []})
+        self.assertEqual(pf.check('services: [', None, [], []), {'errors': [], 'warnings': [], 'risks': []})
 
 
 class DeployTest(Base):
@@ -239,3 +239,54 @@ class ApiTest(Base):
         self.assertIn('proxy-net', p['errors'][0])
         self.assertIn('docker.io/jc21/x', p['warnings'][0])
         self.assertEqual(p['missingSecrets'], [])
+
+
+def svc(extra: str) -> str:
+    return 'services:\n  app:\n    image: docker.io/x/y:1\n' + extra
+
+
+class RiskTest(Base):
+    def risks(self, extra, env=None):
+        return pf.check(svc(extra), env, [], [], stacks_dir='/srv/stacks')['risks']
+
+    def test_settings_that_give_control_of_the_host(self):
+        for extra in ('    privileged: true\n',
+                      '    privileged: ${P:-true}\n',
+                      '    pid: host\n',
+                      '    cap_add: [CAP_SYS_ADMIN]\n',
+                      '    cap_add: [all]\n',
+                      '    security_opt: [seccomp=unconfined]\n',
+                      '    security_opt: ["apparmor:unconfined"]\n',
+                      '    devices: ["/dev/sda:/dev/sda"]\n',
+                      '    volumes: ["/:/host:ro"]\n',
+                      '    volumes: ["/run/podman/podman.sock:/run/podman/podman.sock"]\n',
+                      '    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]\n',
+                      '    volumes: ["/etc:/x"]\n',
+                      '    volumes: ["/var:/x"]\n',
+                      '    volumes: ["~/.ssh:/x"]\n',
+                      '    volumes: ["../../..:/x"]\n',
+                      '    volumes: ["/srv/stacks:/x"]\n',
+                      '    volumes: ["/srv:/x"]\n',
+                      '    volumes: ["${D:-/root}:/x"]\n',
+                      '    volumes: [{type: bind, source: /boot, target: /x}]\n',
+                      '    volumes: ["d:/x"]\nvolumes:\n  d:\n    driver_opts: {type: none, o: bind, device: /etc}\n',
+                      '    extends: {file: other.yaml, service: a}\n'):
+            with self.subTest(extra=extra):
+                self.assertEqual(len(self.risks(extra)), 1, self.risks(extra))
+
+    def test_ordinary_settings_are_not_reported(self):
+        self.assertEqual(self.risks(
+            '    network_mode: host\n    cap_add: [CHOWN, NET_ADMIN]\n    security_opt: [no-new-privileges:true]\n'
+            '    devices: [/dev/dri:/dev/dri, /dev/ttyUSB0]\n    privileged: false\n'
+            '    volumes: [/mnt/ssd/app:/data, ./conf:/conf, /etc/localtime:/etc/localtime:ro, named:/n, /tmp:/t,\n'
+            '      /srv/stacks/web:/s, /x]\n'), [])
+
+    def test_the_plan_says_which_risks_the_last_deploy_did_not_have(self):
+        folder = make_stack(self.stacks, 'web', svc('    privileged: true\n'))
+        self.assertEqual([r['new'] for r in st.plan(folder, 'compose.yaml', '.env')['risks']], [True])
+        log = []
+        lifecycle.deploy(folder, 'compose.yaml', '.env', approve=lambda c: True, pull=False, log=log.append)
+        self.assertIn('privileged', '\n'.join(log))
+        self.assertEqual([r['new'] for r in st.plan(folder, 'compose.yaml', '.env')['risks']], [False])
+        (folder / 'compose.yaml').write_bytes(svc('    privileged: true\n    pid: host\n').encode())
+        self.assertEqual([r['new'] for r in st.plan(folder, 'compose.yaml', '.env')['risks']], [False, True])

@@ -1,9 +1,10 @@
 """Checks made before a stack is deployed, from its compose file, its env file and what runs on the host.
 
-check() returns {'errors': [...], 'warnings': [...]}. An error is a deploy that would fail (an external network that does
+check() returns {'errors': [...], 'warnings': [...], 'risks': [...]} (risks: settings that give control of the host). An error is a deploy that would fail (an external network that does
 not exist, a host port another container holds); a warning is something likely to go wrong (an image name without a
 registry, a variable with no value). The compose file is read the way podman-compose reads it: the env file's values
 and the ${VAR:-default} forms are applied first. Anything that does not parse is left to podman-compose to report."""
+import posixpath
 import re
 
 import yaml
@@ -122,17 +123,90 @@ def _short_image(image: str) -> str | None:
     return ('docker.io/' if '/' in ref else 'docker.io/library/') + ref
 
 
+# capabilities and host folders that amount to control of the host
+CAPS = {'ALL', 'SYS_ADMIN', 'SYS_MODULE', 'SYS_PTRACE', 'SYS_RAWIO', 'DAC_READ_SEARCH', 'BPF'}
+SYSTEM_DIRS = ('/bin', '/boot', '/dev', '/etc', '/home', '/lib', '/proc', '/root', '/run', '/sbin', '/sys', '/usr',
+               '/var/lib/containers', '/var/run')
+HARMLESS = {'/etc/localtime', '/etc/timezone'}
+DISKS = re.compile(r'^/dev(/?$|/(sd|hd|vd|mmcblk|nvme|dm-|md|loop|disk|mapper|mem|kmsg))')
+
+
+def _risky_source(source: str, stacks_dir: str) -> bool:
+    """A bind mount's host side that reaches the system, the Podman socket or every stack's files."""
+    if source.startswith('~'):
+        return True
+    if not source.startswith('/'):
+        return posixpath.normpath(source or '.').split('/')[0] == '..'   # ./conf is the stack's own; ../ leaves it
+    path = '/' + posixpath.normpath(source).lstrip('/')
+    if path in HARMLESS:
+        return False
+    above = path.rstrip('/') + '/'
+    return (path.endswith('.sock')
+            or any(path == d or path.startswith(d + '/') or d.startswith(above) for d in SYSTEM_DIRS)
+            or bool(stacks_dir) and (stacks_dir.rstrip('/') + '/').startswith(above))
+
+
+def _list(node) -> list:
+    return node if isinstance(node, list) else [node] if node else []
+
+
+def _risks(data: dict, stacks_dir: str) -> list[str]:
+    """The settings that let a container take over the host, one line each.
+
+    shortcut: files pulled in with extends / include are not read (only reported); read them if the stacks use them."""
+    found: list[str] = []
+    volumes = data.get('volumes') if isinstance(data.get('volumes'), dict) else {}
+    services = data.get('services') if isinstance(data.get('services'), dict) else {}
+    for name, service in services.items():
+        if not isinstance(service, dict):
+            continue
+        says = []
+        if str(service.get('privileged')).lower() == 'true':
+            says.append('runs privileged')
+        if service.get('pid') == 'host':
+            says.append("sees and can signal the host's processes (pid: host)")
+        for cap in map(str, _list(service.get('cap_add'))):
+            if cap.upper().removeprefix('CAP_') in CAPS:
+                says.append(f'gets the capability {cap}')
+        for opt in map(str, _list(service.get('security_opt'))):
+            if opt.replace(':', '=') in ('seccomp=unconfined', 'apparmor=unconfined'):
+                says.append(f'turns off a protection ({opt})')
+        for device in _list(service.get('devices')):
+            device = str(device).split(':')[0]
+            if DISKS.match(device):
+                says.append(f'gets the device {device}')
+        for item in _list(service.get('volumes')):
+            if isinstance(item, dict):
+                source = str(item.get('source') or '')
+            else:
+                source, colon, _ = str(item).partition(':')
+                if not colon:
+                    continue                      # a target only: an anonymous volume
+            spec = volumes.get(source)            # a named volume may be a bind mount in disguise
+            if isinstance(spec, dict) and isinstance(spec.get('driver_opts'), dict):
+                source = str(spec['driver_opts'].get('device') or '')
+            named = source in volumes or not source.startswith(('/', '.', '~'))
+            if source and not named and _risky_source(source, stacks_dir):
+                says.append(f'mounts the host path {source}')
+        if 'extends' in service:
+            says.append('takes settings from another file (extends), which is not checked')
+        found.extend(f'{name}: {what}' for what in says)
+    if 'include' in data:
+        found.append('the compose file includes other files, which are not checked')
+    return found
+
+
 def check(compose_text: str, env_text: str | None, containers: list[dict], networks: list[str],
-          env_known: bool = True) -> dict:
+          env_known: bool = True, stacks_dir: str = '') -> dict:
     """containers: the containers that are not this stack's own; networks: the names of the host's networks."""
     errors: list[str] = []
     warnings: list[str] = []
     try:
         data = yaml.safe_load(compose_text)
     except yaml.YAMLError:
-        return {'errors': errors, 'warnings': warnings}
+        return {'errors': errors, 'warnings': warnings, 'risks': []}
     if not isinstance(data, dict):
-        return {'errors': errors, 'warnings': warnings}
+        return {'errors': errors, 'warnings': warnings, 'risks': []}
     unset: dict[str, None] = {}
     data = _resolve(data, parse_env(env_text), unset)
 
@@ -160,4 +234,4 @@ def check(compose_text: str, env_text: str | None, containers: list[dict], netwo
     for name in unset if env_known else ():
         warnings.append(f'${{{name}}} has no value: the compose file uses it without a default and the env file '
                         f'does not set it')
-    return {'errors': errors, 'warnings': warnings}
+    return {'errors': errors, 'warnings': warnings, 'risks': _risks(data, stacks_dir)}

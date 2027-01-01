@@ -1,4 +1,8 @@
 import os
+import re
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
 
 from tests.support import Base, compose_yaml, make_stack, fresh_server
 from stack_ui import __version__
@@ -28,6 +32,33 @@ class ServerTest(Base):
         data = self.ui.overview()
         self.assertTrue(data['hideUndeployed'])
         self.assertEqual([s['name'] for s in data['stacks']], ['web'])
+
+    def test_pages_carry_a_content_security_policy_with_a_fresh_nonce(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), self.ui.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/'
+
+        def get():
+            with urllib.request.urlopen(url, timeout=10) as r:
+                return r.headers['Content-Security-Policy'], r.read().decode('utf-8')
+
+        seen = set()
+        for password in ('', self.ui.auth.hash_password('x', iterations=1)):   # the page, then the sign-in page
+            self.patch(self.ui.Config, 'password_hash', password)
+            for _ in range(2):
+                policy, html = get()
+                nonce = re.search(r"script-src 'nonce-([A-Za-z0-9_-]{16,})'", policy).group(1)
+                seen.add(nonce)
+                for part in ("default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "connect-src 'self'"):
+                    self.assertIn(part, policy)
+                self.assertNotIn('__NONCE__', html)
+                tags = re.findall(r'<script\b[^>]*>', html)
+                self.assertTrue(tags)
+                for tag in tags:
+                    self.assertIn(f'nonce="{nonce}"', tag)
+        self.assertEqual(len(seen), 4)
 
     def test_legacy_project_drift_unknown(self):
         self.mock.add_container('web', project='web')

@@ -127,7 +127,7 @@ button{margin-top:12px;background:var(--accent);border-color:var(--accent);color
 </head><body><form id="f"><img src="/icon.svg" alt=""><h1>Stack UI</h1><p>Compose stacks on this host</p>
 __USER_FIELD__<input type="password" id="pw" autocomplete="current-password" placeholder="Password" required>
 <button>Sign in</button><div id="err"></div></form>
-<script>document.getElementById('f').addEventListener('submit',async(e)=>{e.preventDefault();
+<script nonce="__NONCE__">document.getElementById('f').addEventListener('submit',async(e)=>{e.preventDefault();
 const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:(document.getElementById('user')||{}).value||'',password:document.getElementById('pw').value})});
 if(!r.ok){const d=await r.json().catch(()=>({}));document.getElementById('err').textContent=d.error||'Sign-in failed';return;}
 const s=await fetch('/session').then((x)=>x.json()).catch(()=>({}));
@@ -335,6 +335,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Referrer-Policy', 'no-referrer')
 
+    def send_page(self, html: str) -> None:
+        """An HTML page under a Content-Security-Policy: only its own scripts (by this answer's nonce) run, and it
+        talks to this server only. Styles stay inline; images may come from the linked services (Links view)."""
+        nonce = secrets.token_urlsafe(16)
+        policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src 'self' http: https: data:; "
+                  "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send(200, html.replace('__NONCE__', nonce).encode('utf-8'), 'text/html; charset=utf-8',
+                  {'Content-Security-Policy': policy})
+
     def send_stream_headers(self) -> None:
         """200 for an answer of unknown length: it lasts until the connection closes (HTTP/1.0)."""
         self.send_response(200)
@@ -510,11 +519,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, TOUCH_ICON.read_bytes(), 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
             if token is None:
-                return self.send(200, login_page().encode('utf-8'), 'text/html; charset=utf-8')
+                return self.send_page(login_page())
             page = (PAGE.read_text(encoding='utf-8').replace('__UI_TOKEN__', token)
                     .replace('__AUTH__', 'true' if Config.password_hash else 'false').replace('__SOURCE__', core.SOURCE)
                     .replace('__VERSION__', __version__))
-            return self.send(200, page.encode('utf-8'), 'text/html; charset=utf-8')
+            return self.send_page(page)
         if not path.startswith('/api/'):
             return self.json(404, {'error': 'not found'})
         if token is None:

@@ -7,7 +7,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Stack UI">
-<script id="theme-boot">try { const t = localStorage.getItem('stack-ui-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); if (t === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* storage unavailable */ }</script>
+<script id="theme-boot" nonce="__NONCE__">try { const t = localStorage.getItem('stack-ui-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); if (t === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* storage unavailable */ }</script>
 <style>
   /* Operator console for one Pi: near-black slate, one cyan signal colour, green / amber / red only for state.
      Identifiers, numbers and labels are monospace; headings keep a DIN-like face. A row's state also runs down its
@@ -497,7 +497,7 @@
   <div class="dlg-foot" id="dlg-foot"></div>
 </dialog>
 
-<script>
+<script nonce="__NONCE__">
 const TOKEN = '__UI_TOKEN__';
 const AUTH = __AUTH__;
 const SOURCE = '__SOURCE__';
@@ -1574,7 +1574,8 @@ async function updateAfterSave(name) {
   try { p = await api(`/api/stacks/${enc(name)}/plan`); }
   catch (e) { return openDialog(`Update ${name}`, errBox(e.message)); }
   // a new stack, a container in the way or a missing secret: the usual dialog, which asks or explains
-  if (p.action !== 'update' || p.blocking.length || p.missingSecrets?.length || p.errors?.length || p.warnings?.length) return startDeploy(name);
+  if (p.action !== 'update' || p.blocking.length || p.missingSecrets?.length || p.errors?.length || p.warnings?.length
+      || p.risks?.some((r) => r.new)) return startDeploy(name);
   openDialog(`Updating ${name}`, `<p class="muted">Deploying the saved files with podman-compose…</p>`, '<button disabled>Working…</button>');
   try {
     const r = await api(`/api/stacks/${enc(name)}/deploy`, { method: 'POST', body: JSON.stringify({ pull: false, remove: [] }) });
@@ -1860,6 +1861,14 @@ async function startDeploy(name) {
   if (p.warnings?.length) {
     body += `<div class="warn-note">Worth a look:<ul class="plain">${p.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
   }
+  const risks = p.risks || [];
+  if (risks.length) {
+    body += `<div class="warn-note">These settings give a container control of the host:<ul class="plain">${
+      risks.map((r) => `<li>${esc(r.text)}${r.new ? ' <span class="tag t-warn">new</span>' : ''}</li>`).join('')}</ul></div>`;
+    if (risks.some((r) => r.new)) {
+      body += '<label class="check"><input type="checkbox" id="risk-ok"> <span>I trust this compose file and its images with that</span></label>';
+    }
+  }
   if (p.blocking.length) {
     body += `<p><b>In the way</b> (containers of the same name that are not part of this stack):</p><ul class="plain">${
       p.blocking.map((c) => `<li>${esc(c.name)}, ${esc(c.state)} · <span class="muted">${esc(c.image)}</span></li>`).join('')}</ul>
@@ -1869,8 +1878,10 @@ async function startDeploy(name) {
   openDialog(title, body, `<button data-close>Cancel</button><button class="primary" id="go">${create ? 'Create' : 'Update'}</button>`);
   const goBtn = $('go');
   const remove = $('remove');
-  const ready = () => { goBtn.disabled = Boolean(remove && !remove.checked) || chosenServices()?.length === 0; };
+  const riskOk = $('risk-ok');
+  const ready = () => { goBtn.disabled = Boolean(remove && !remove.checked) || Boolean(riskOk && !riskOk.checked) || chosenServices()?.length === 0; };
   remove?.addEventListener('change', ready);
+  riskOk?.addEventListener('change', ready);
   document.querySelectorAll('#dlg-body [data-service]').forEach((b) => b.addEventListener('change', ready));
   ready();
   goBtn.addEventListener('click', async () => {

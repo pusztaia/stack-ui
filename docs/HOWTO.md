@@ -372,6 +372,13 @@ The details behind the steps above.
   running container, or a Podman secret is missing; it only warns about an image name without a registry
   (`jc21/nginx-proxy-manager` instead of `docker.io/jc21/nginx-proxy-manager`) and a `${VARIABLE}` that has no value
   and no default. The env file's values and the `${VAR:-default}` forms are applied first.
+- **Settings that give control of the host**: the dialog lists them before a deploy: `privileged`, `pid: host`, the
+  capabilities `ALL`, `SYS_ADMIN`, `SYS_MODULE`, `SYS_PTRACE`, `SYS_RAWIO`, `DAC_READ_SEARCH`, `BPF`,
+  `seccomp` / `apparmor` unconfined, a disk device, and a bind mount of a system folder (`/`, `/etc`, `/run`, ...),
+  of the Podman socket or of the folder that holds all stacks (`extends` / `include` are reported, their files are
+  not read). One the last deploy did not have is marked *new*, and the button waits until you tick that you trust
+  the compose file. It is a warning on the page, not a block: *Update* of several selected stacks and the script
+  write the same lines into their log and go on.
 - **Activity**: what happened, newest first. Every change, written when it ends: deploy, update, start / stop /
   restart / delete, roll back, container, image, network, volume and secret changes, the automatic update, the backup; with
   its result (and error), how long it took and where it came from (*page*, *script*: the API token, *schedule*: the
@@ -484,6 +491,8 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   and name it in `STACK_UI_TRUSTED_PROXIES`; never name the forwarder itself, which would let any client claim an
   address in `X-Forwarded-For` and get around the sign-in throttle.
 - The port binds to `127.0.0.1` by default. Use HTTPS (a reverse proxy) when you open it on a network.
+- The page sends a Content-Security-Policy: only its own scripts run (a nonce per request), they talk only to the
+  page's own server, and no other site can frame it.
 - Env files must not hold secrets: a save or an upload with a non-empty `*TOKEN` / `*PASSWORD` / `*SECRET` /
   `*API_KEY` variable is refused. Give a stack a secret as a Podman secret: in its compose file
   `secrets: {my_secret: {external: true}}` (and under the service), created on the *Secrets* page.

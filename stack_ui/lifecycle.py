@@ -70,7 +70,7 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
                          + ' (create them under Secrets first)')
     if p['errors']:
         raise st.StackError('not deployed: ' + '; '.join(p['errors']))
-    for warning in p['warnings']:
+    for warning in [*p['warnings'], *(r['text'] for r in p['risks'])]:
         log('warning: ' + warning)
     if dry_run:
         log(f'would {p["action"]} the stack "{folder.name}"'

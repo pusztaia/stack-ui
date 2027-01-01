@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The *Create* / *Update* dialog warns about compose settings that give a container control of the host
+  (`privileged`, the Podman socket, a system folder, a dangerous capability, ...); one the last deploy did not have
+  must be accepted first.
+- The page sends a Content-Security-Policy header.
+
 ## 1.2.3
 
 - Restart in the Containers view, *Cancel all* in the queue and *Restore and update* ask before they run.

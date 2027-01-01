@@ -63,7 +63,7 @@ class PageEscapeTest(Base):
         """The page's script as the server serves it: with the page token its API calls must carry."""
         with urllib.request.urlopen(self.base + '/', timeout=10) as r:
             html = r.read().decode('utf-8')
-        return re.search(r'<script>(.*)</script>', html, re.S).group(1)
+        return re.search(r'<script nonce="[^"]+">(.*)</script>', html, re.S).group(1)
 
     def run_node(self, routes) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
@@ -113,6 +113,9 @@ class PageEscapeTest(Base):
     def test_the_services_of_an_update_are_escaped(self):
         # the Update dialog lists the services to choose from (their names and images come from the compose file)
         # while the stack's files are the deployed ones
+        compose = self.stacks / 'web' / 'compose.yaml'   # a risk names the host path from the compose file
+        volume = json.dumps('/etc/' + PAYLOADS['svg'] + ':/x')
+        compose.write_bytes(compose.read_bytes().replace(b'    image:', f'    volumes: [{volume}]\n    image:'.encode(), 1))
         self.ui.st.save_deployed(self.stacks / 'web', 'compose.yaml', '.env')
         self.check([("call:startDeploy('web')", True)])
 

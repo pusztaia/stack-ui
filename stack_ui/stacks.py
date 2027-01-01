@@ -328,16 +328,30 @@ def plan(folder: Path, compose_file: str, env_file: str | None = None) -> dict:
     try:
         load_yaml(compose)
     except ValueError as exc:     # nothing may be changed for a file podman-compose cannot read
-        checks = {'errors': [f'{compose_file} is {exc}'], 'warnings': []}
+        checks = {'errors': [f'{compose_file} is {exc}'], 'warnings': [], 'risks': []}
     else:
         checks = preflight.check(compose, env, [c for c in containers if not belongs(c, folder.name, names)],
-                                 [str(n.get('name')) for n in pa.networks()], env_known=not env_unread)
+                                 [str(n.get('name')) for n in pa.networks()], env_known=not env_unread,
+                                 stacks_dir=STACKS_DIR.as_posix() if STACKS_DIR else '')
+    old = deployed_risks(folder, compose_file, env_file)
+    checks['risks'] = [{'text': r, 'new': r not in old} for r in checks['risks']]
     if env_unread:
         checks['warnings'].append(f'{env_file} is not read (a link, or larger than {MAX_FILE // 1024} KiB): '
                                   'its values are not checked')
     return {'action': 'update' if project_containers(folder.name, containers) else 'create',
             'blocking': blocking(folder.name, compose, containers),
             'missing_secrets': missing_secrets(compose), **checks}
+
+
+def deployed_risks(folder: Path, compose_file: str, env_file: str | None) -> set[str]:
+    """The risks of the files of the stack's last deploy: those were accepted then."""
+    record = record_dir(folder)
+    compose = read_plain(record / compose_file)
+    env = read_plain(record / env_file) if env_file else None
+    if compose is None:
+        return set()
+    return set(preflight.check(compose.decode('utf-8', 'replace'), env and env.decode('utf-8', 'replace'), [], [],
+                               stacks_dir=STACKS_DIR.as_posix() if STACKS_DIR else '')['risks'])
 
 
 def in_pod_args(folder: Path, compose_file: str) -> list[str]:

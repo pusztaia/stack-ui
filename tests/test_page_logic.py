@@ -13,7 +13,7 @@ from tests.support import ROOT
 
 def page_script() -> str:
     html = (ROOT / 'stack_ui' / 'page.html').read_text(encoding='utf-8')
-    js = re.search(r'<script>(.*)</script>', html, re.S).group(1)
+    js = re.search(r'<script nonce="[^"]+">(.*)</script>', html, re.S).group(1)
     return js.replace("'__UI_TOKEN__'", "''").replace('__AUTH__', 'false').replace("'__SOURCE__'", "''")
 
 

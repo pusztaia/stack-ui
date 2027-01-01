@@ -102,7 +102,8 @@ def plan(name: str) -> dict:
                 for s, image in sorted((st.service_images(folder, compose_file, env_file) or {}).items())]
     return {'action': p['action'], 'blocking': blocking_rows(p['blocking']), 'missingSecrets': p['missing_secrets'],
             'services': services, 'partial': p['action'] == 'update' and partial_allowed(folder, compose_file, env_file),
-            'errors': p['errors'], 'warnings': p['warnings']}
+            'errors': p['errors'], 'warnings': p['warnings'],
+            'risks': p['risks']}
 
 
 def chosen_services(folder: Path, compose_file: str, env_file: str | None, services) -> list[str] | None:

@@ -165,7 +165,7 @@ def deploy(folder: Path, *, dry_run: bool = False, pull: bool = True, log=print,
     if p.get('errors'):
         raise ClientError('not deployed: ' + '; '.join(p['errors']))
     if dry_run:   # a real deploy prints the warnings itself, in the log
-        for warning in p.get('warnings') or []:
+        for warning in [*(p.get('warnings') or []), *(r['text'] for r in p.get('risks') or [])]:
             log('warning: ' + warning)
     blocking = p.get('blocking') or []
     for c in blocking:
