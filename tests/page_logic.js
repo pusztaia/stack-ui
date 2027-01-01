@@ -60,6 +60,12 @@ check('esc makes text safe in HTML', () => {
   eq(page(`esc('<a href="x">&\\'</a>')`), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;');
 });
 
+check("a tab that does not exist opens the summary, an object's own names too", () => {
+  for (const tab of ['nope', 'constructor', 'toString']) {
+    eq(page(`location.hash = '#/stacks/web/${tab}'; parseHash().tab`), 'summary', tab);
+  }
+});
+
 check('plural', () => {
   eq(page(`[plural(1, 'stack'), plural(2, 'stack'), plural(0, 'restart')]`), ['1 stack', '2 stacks', '0 restarts']);
 });

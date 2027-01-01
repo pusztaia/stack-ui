@@ -290,3 +290,37 @@ class RiskTest(Base):
         self.assertEqual([r['new'] for r in st.plan(folder, 'compose.yaml', '.env')['risks']], [False])
         (folder / 'compose.yaml').write_bytes(svc('    privileged: true\n    pid: host\n').encode())
         self.assertEqual([r['new'] for r in st.plan(folder, 'compose.yaml', '.env')['risks']], [False, True])
+
+
+class NewRiskDeployTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.ui = fresh_server()
+        self.folder = make_stack(self.stacks, 'web', svc('    privileged: true\n'))
+
+    def deploy(self, data, source):
+        from stack_ui import activity
+        activity.ACTOR.source = source
+        self.addCleanup(setattr, activity.ACTOR, 'source', '')
+        return self.ui.deploy_route(['web'], {'pull': False, **data}, {})
+
+    def test_a_new_risk_is_deployed_only_when_accepted_on_the_page(self):
+        for data, source in (({}, 'page'), ({}, 'script'), ({'acceptRisks': True}, 'script')):
+            with self.subTest(data=data, source=source):
+                r = self.deploy(data, source)
+                self.assertFalse(r['ok'])
+                self.assertIn('privileged', r['log'][-1])
+                self.assertEqual(self.compose_calls(), [])
+        self.assertTrue(self.deploy({'acceptRisks': True}, 'page')['ok'])
+        self.assertTrue(self.deploy({}, 'script')['ok'])   # accepted: it is no longer new
+
+    def test_a_risk_written_while_the_images_are_pulled_is_not_started(self):
+        (self.folder / 'compose.yaml').write_bytes(svc('').encode())
+
+        def meanwhile(*args, **kw):
+            (self.folder / 'compose.yaml').write_bytes(svc('    privileged: true\n').encode())
+        self.patch(lifecycle, 'pull_images', meanwhile)
+        with self.assertRaisesRegex(st.StackError, 'privileged'):
+            lifecycle.deploy(self.folder, 'compose.yaml', '.env', approve=lambda c: True, pull=True, refuse_new_risks=True)
+        self.assertEqual([c for c in self.compose_calls() if 'up' in c], [])
+

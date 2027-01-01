@@ -110,7 +110,7 @@ class ServerTest(Base):
         self.assertTrue({r['name']: r for r in self.ui.network_list()['networks']}['lan']['protected'])
 
     def test_settings_view(self):
-        self.assertEqual(self.ui.settings_view(), {'tokenSet': False, 'version': __version__})
+        self.assertEqual(self.ui.settings_view(), {'tokenSet': False, 'totp': False, 'version': __version__})
 
     def test_main_requires_stacks_dir(self):
         self.patch(st, 'STACKS_DIR', None)

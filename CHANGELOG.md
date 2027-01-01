@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Two-step sign-in (*Settings*): the password and a code from an authenticator app.
+- Security: a new compose setting that gives control of the host is deployed only when it is accepted in the *Update*
+  dialog; the API token cannot deploy one.
+- The published image is checked for known vulnerabilities every week.
+
 ## 1.2.4
 
 - The *Create* / *Update* dialog warns about compose settings that give a container control of the host

@@ -5,6 +5,8 @@ on:
     branches: ["**"]
   pull_request: {}
   workflow_call: {}
+permissions:
+  contents: read
 jobs:
   test:
     # Python 3.14 only: the image's version is the one supported (CLAUDE.md)

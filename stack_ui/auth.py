@@ -1,4 +1,4 @@
-"""The settings file (the API token's hash) and the page password's hash."""
+"""The settings file (the API token's hash, the two-step sign-in secret) and the page password's hash."""
 import base64
 import hashlib
 import hmac
@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from pathlib import Path
 
 from . import __version__
@@ -14,6 +15,9 @@ from . import stacks as st
 HASH_ITERATIONS = 600_000   # new hashes; an older hash keeps the count it was made with
 SETTINGS_FILE = Path(os.environ.get('STACK_UI_SETTINGS_FILE') or st.DATA / 'settings.json')
 SETTINGS_LOCK = threading.Lock()
+clock = time.time          # the tests set the time
+TOTP = {'pending': '', 'used': 0}   # a secret shown but not confirmed yet; the time step of the last code taken
+TOTP_LOCK = threading.Lock()
 
 
 def load_settings() -> dict:
@@ -59,8 +63,67 @@ def bearer_ok(header: str) -> bool:
     return bool(stored) and hmac.compare_digest(token_hash(header[7:].strip()), stored)
 
 
+def totp_code(secret: str, step: int) -> str:
+    """The 6-digit code of a 30 s time step (RFC 6238, SHA-1: what authenticator apps use)."""
+    digest = hmac.new(base64.b32decode(secret), step.to_bytes(8, 'big'), hashlib.sha1).digest()
+    at = digest[-1] & 15
+    return f'{(int.from_bytes(digest[at:at + 4], "big") & 0x7fffffff) % 1_000_000:06d}'
+
+
+def totp_secret() -> str:
+    return str(load_settings().get('totp_secret') or '')
+
+
+def _step_of(secret: str, code: str) -> int:
+    """The time step the code belongs to, one step early or late allowed; 0 for a wrong or used one."""
+    code = code.replace(' ', '').encode('utf-8')
+    now = int(clock() // 30)
+    for step in (now - 1, now, now + 1):
+        if step > TOTP['used'] and hmac.compare_digest(totp_code(secret, step).encode(), code):
+            return step
+    return 0
+
+
+def use_code(code: str, secret: str = '') -> bool:
+    """A right code of the secret (default: the saved one) that was not used before; it is used up."""
+    with TOTP_LOCK:
+        secret = secret or totp_secret()
+        step = _step_of(secret, code) if secret else 0
+        if step:
+            TOTP['used'] = step
+        return bool(step)
+
+
+def two_step(data: dict) -> dict:
+    """{action: start} -> a new secret to put into an authenticator app; {action: enable, code} turns it on once the
+    app gives a right code; {action: disable, code}. A lost phone: remove totp_secret from settings.json."""
+    action, code = data.get('action'), str(data.get('code') or '')
+    on = bool(totp_secret())
+    if action == 'start' and not on:
+        TOTP['pending'] = base64.b32encode(secrets.token_bytes(20)).decode()
+        return {'secret': TOTP['pending'],
+                'uri': f'otpauth://totp/Stack%20UI?secret={TOTP["pending"]}&issuer=Stack%20UI'}
+    if action == 'enable' and not on and TOTP['pending']:
+        secret, value = TOTP['pending'], TOTP['pending']
+    elif action == 'disable' and on:
+        secret, value = '', None
+    else:
+        raise ValueError('two-step sign-in: nothing to do (it is on or off already: reload the page)')
+    if not use_code(code, secret):
+        raise ValueError('that code is not right: enter the one the app shows now')
+    with SETTINGS_LOCK:
+        current = load_settings()
+        if value:
+            current['totp_secret'] = value
+        else:
+            current.pop('totp_secret', None)
+        write_settings(current)
+    TOTP['pending'] = ''
+    return {'totp': bool(value)}
+
+
 def settings_view() -> dict:
-    return {'tokenSet': bool(load_settings().get('api_token_sha256')), 'version': __version__}
+    return {'tokenSet': bool(load_settings().get('api_token_sha256')), 'totp': bool(totp_secret()), 'version': __version__}
 
 
 def hash_password(password: str, iterations: int = HASH_ITERATIONS) -> str:

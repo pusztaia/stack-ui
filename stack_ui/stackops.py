@@ -119,10 +119,11 @@ def chosen_services(folder: Path, compose_file: str, env_file: str | None, servi
 
 
 def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = False, recreate: bool = False,
-               services: list[str] | None = None) -> dict:
+               services: list[str] | None = None, accept_risks: bool = False) -> dict:
     """Deploy with podman-compose; containers in the way go only if all of them are named in remove.
     only_update: nothing is created, a stack that is not deployed is skipped. recreate: recreate the containers
-    without a pull (after a secret changed). services: only these are pulled and brought up (chosen_services)."""
+    without a pull (after a secret changed). services: only these are pulled and brought up (chosen_services).
+    accept_risks: new settings that give control of the host are deployed too (ticked on the page)."""
     folder, compose_file, env_file = find_module(name)
     log: list[str] = []
 
@@ -148,7 +149,7 @@ def run_deploy(name: str, pull: bool, remove: list[str], only_update: bool = Fal
             if services is not None:
                 services = chosen_services(folder, compose_file, env_file, services)
             lifecycle.deploy(folder, compose_file, env_file, pull=pull, recreate=recreate, approve=approve,
-                             services=services, log=log.append)
+                             services=services, refuse_new_risks=not accept_risks, log=log.append)
             return {'ok': True, 'log': log}
         except (st.StackError, pa.PodmanError, ValueError) as exc:
             op.note('failed', str(exc))

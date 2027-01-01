@@ -711,7 +711,7 @@ function parseHash() {
   if (p[0] === 'logs') return { view: 'logs', container: p[1] || '' };
   if (p[0] === 'activity') return { view: 'activity', stack: p[1] || '' };
   if (['networks', 'volumes', 'secrets', 'health', 'links'].includes(p[0])) return { view: p[0] };
-  if (p[0] === 'stacks' && p[1]) return { view: 'detail', name: p[1], tab: TABS[p[2]] ? p[2] : 'summary' };
+  if (p[0] === 'stacks' && p[1]) return { view: 'detail', name: p[1], tab: Object.hasOwn(TABS, p[2]) ? p[2] : 'summary' };
   return { view: 'stacks' };
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
@@ -1888,7 +1888,7 @@ async function startDeploy(name) {
     goBtn.disabled = true;
     goBtn.textContent = create ? 'Creating…' : 'Updating…';
     const payload = { pull: $('pull') ? $('pull').checked : true, remove: remove && remove.checked ? p.blocking.map((c) => c.name) : [],
-      services: chosenServices() };
+      services: chosenServices(), acceptRisks: Boolean(riskOk?.checked) };
     try {
       const r = await watchProgress(api(`/api/stacks/${enc(name)}/deploy`, { method: 'POST', body: JSON.stringify(payload) }));
       if (r.ok) { closeDialog(); toast(`${create ? 'Created' : 'Updated'} ${name}`); }
@@ -3020,6 +3020,11 @@ function renderResources() {
   $('res-body').innerHTML = `${RES.error ? errBox(RES.error) : ''}${hostPanel}${table}`;
 }
 
+function twoStepForm(id, label) {
+  return `<form id="two-form" class="head-actions" style="justify-content:flex-end">
+    <input type="text" id="two-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Code" aria-label="Code from the authenticator app" style="width:9em" required>
+    <button id="${id}">${label}</button></form>`;
+}
 async function viewSettings() {
   $('view').innerHTML = '<div class="page-head"><div><h1>Settings</h1></div></div><p class="muted pad">Loading…</p>';
   let st;
@@ -3035,7 +3040,15 @@ async function viewSettings() {
         it opens the API except these settings, never the page. Only its SHA-256 is kept; it is shown once.</p>
       <div class="head-actions" style="justify-content:flex-end">
         ${st.tokenSet ? '<button id="tok-revoke" class="danger">Revoke</button>' : ''}<button id="tok-new">${st.tokenSet ? 'Generate a new one' : 'Generate'}</button></div>
-    </section>
+    </section>${AUTH ? `
+    <section class="panel settings-panel">
+      <h2>Two-step sign-in</h2>
+      <div id="two-msg"></div>
+      <p class="muted small">${st.totp ? 'On: signing in takes the password and a code from your authenticator app.'
+        : 'Off. When on, signing in also takes a code from an authenticator app (Passwords on iPhone, for one). Use HTTPS with it: over plain HTTP the session can still be read.'}</p>
+      <div id="two-body">${st.totp ? twoStepForm('two-off', 'Turn off')
+        : '<div class="head-actions" style="justify-content:flex-end"><button id="two-start">Set up</button></div>'}</div>
+    </section>` : ''}
     <section class="panel settings-panel">
       <h2>Scheduled check</h2>
       <div id="sch"><p class="muted">Loading…</p></div>
@@ -3066,6 +3079,20 @@ async function viewSettings() {
     try { localStorage.setItem('stack-ui-refresh', String(REFRESH)); } catch { /* storage unavailable */ }
     scheduleResources();
     toast(REFRESH ? `Resource numbers: every ${REFRESH} s` : 'Resource numbers: only when reloaded');
+  });
+  const twoStep = async (body) => api('/api/settings/totp', { method: 'POST', body: JSON.stringify(body) });
+  const twoSend = (action) => $('two-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await twoStep({ action, code: $('two-code').value }); toast(`Two-step sign-in is ${action === 'enable' ? 'on' : 'off'}`); viewSettings(); }
+    catch (err) { $('two-msg').innerHTML = errBox(err.message); }
+  });
+  if ($('two-off')) twoSend('disable');
+  $('two-start')?.addEventListener('click', async () => {
+    let r;
+    try { r = await twoStep({ action: 'start' }); } catch (err) { $('two-msg').innerHTML = errBox(err.message); return; }
+    $('two-body').innerHTML = `<p class="small">1. Add this key to the app, or on this device <a href="${esc(r.uri)}">open it in the app</a>:</p>
+      <pre>${esc(r.secret.match(/.{1,4}/g).join(' '))}</pre><p class="small">2. Enter the code the app shows.</p>${twoStepForm('two-on', 'Turn on')}`;
+    twoSend('enable');
   });
   const tokenCall = async (revoke) => {
     try {

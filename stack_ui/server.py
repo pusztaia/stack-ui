@@ -122,13 +122,13 @@ LOGIN_PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
 form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{margin:0 0 4px;font:600 24px/1.15 Bahnschrift,"DIN Alternate",system-ui,sans-serif}form>img{display:block;width:48px;height:48px;margin:0 0 14px}p{margin:0 0 16px;color:var(--muted);font-size:13px}
-input,button{font:inherit;width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#pw+#code,#user+#pw{margin-top:8px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 button{margin-top:12px;background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}@media (pointer:coarse){input{font-size:1rem}}#err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}</style>
 </head><body><form id="f"><img src="/icon.svg" alt=""><h1>Stack UI</h1><p>Compose stacks on this host</p>
-__USER_FIELD__<input type="password" id="pw" autocomplete="current-password" placeholder="Password" required>
+__USER_FIELD__<input type="password" id="pw" autocomplete="current-password" placeholder="Password" required>__CODE_FIELD__
 <button>Sign in</button><div id="err"></div></form>
 <script nonce="__NONCE__">document.getElementById('f').addEventListener('submit',async(e)=>{e.preventDefault();
-const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:(document.getElementById('user')||{}).value||'',password:document.getElementById('pw').value})});
+const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:(document.getElementById('user')||{}).value||'',password:document.getElementById('pw').value,code:(document.getElementById('code')||{}).value||''})});
 if(!r.ok){const d=await r.json().catch(()=>({}));document.getElementById('err').textContent=d.error||'Sign-in failed';return;}
 const s=await fetch('/session').then((x)=>x.json()).catch(()=>({}));
 if(s.signedIn){location.replace('/');}else{document.getElementById('err').textContent=
@@ -136,13 +136,14 @@ if(s.signedIn){location.replace('/');}else{document.getElementById('err').textCo
 </body></html>'''
 
 
+CODE_FIELD = '<input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the authenticator app" aria-label="Code from the authenticator app" maxlength="7" required>'
 USER_FIELD = '<input id="user" autocomplete="username" placeholder="User name" autocapitalize="none" spellcheck="false" required>'
 
 
 def login_page() -> str:
     """The sign-in page: a user name field when STACK_UI_USERNAME is set; the first field has the focus."""
     field = USER_FIELD if Config.username else ''
-    page = LOGIN_PAGE.replace('__USER_FIELD__', field)
+    page = LOGIN_PAGE.replace('__USER_FIELD__', field).replace('__CODE_FIELD__', CODE_FIELD if totp_secret() else '')
     return page.replace('placeholder="User name"' if field else 'placeholder="Password"',
                         ('placeholder="User name"' if field else 'placeholder="Password"') + ' autofocus', 1)
 
@@ -168,7 +169,8 @@ def deploy_route(args, data, query):
     if services is not None and not isinstance(services, list):
         raise ValueError('services: a list of the compose services to update')
     return run_deploy(args[0], bool(data.get('pull', True)), remove, bool(data.get('onlyUpdate')),
-                      bool(data.get('recreate')), services)
+                      bool(data.get('recreate')), services,
+                      bool(data.get('acceptRisks')) and activity.ACTOR.source == 'page')   # never a script
 
 
 def logs_route(args, data, query):
@@ -191,6 +193,7 @@ def operation_route(args, data, query):
 ROUTES = [
     route('GET', 'settings', lambda a, d, q: settings_view(), page_only=True),
     route('POST', 'settings/token', lambda a, d, q: api_token(d), page_only=True),
+    route('POST', 'settings/totp', lambda a, d, q: two_step(d), page_only=True),
     route('GET', 'operation', lambda a, d, q: operation_route(a, d, q)),
     route('POST', 'operation/cancel', lambda a, d, q: cancel_operation(d)),
     # start / stop / restart of several stacks, one after the other (power_queue)
@@ -474,10 +477,15 @@ class Handler(BaseHTTPRequestHandler):
         right = check_password(password, Config.password_hash)   # always checked: the time says nothing about the name
         if Config.username:
             right = secrets.compare_digest(user.encode('utf-8'), Config.username.encode('utf-8')) and right
+        two = bool(totp_secret())
+        if right and two:   # only after the right password: a wrong one uses up no code
+            code = body.get('code') if isinstance(body, dict) else ''
+            right = use_code(code if isinstance(code, str) else '')
         if not right:
             activity.sign_in(ip, 'failed')    # not what was typed: a password typed into the name field stays out
             time.sleep(1)
-            return self.json(401, {'error': 'wrong user name or password' if Config.username else 'wrong password'})
+            error = 'wrong user name or password' if Config.username else 'wrong password'
+            return self.json(401, {'error': error + ', or code' if two else error})
         with LOGIN_LOCK:  # a right password does not count against the address
             if now in FAILURES.get(ip, []):
                 FAILURES[ip].remove(now)

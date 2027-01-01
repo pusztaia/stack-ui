@@ -377,8 +377,8 @@ The details behind the steps above.
   `seccomp` / `apparmor` unconfined, a disk device, and a bind mount of a system folder (`/`, `/etc`, `/run`, ...),
   of the Podman socket or of the folder that holds all stacks (`extends` / `include` are reported, their files are
   not read). One the last deploy did not have is marked *new*, and the button waits until you tick that you trust
-  the compose file. It is a warning on the page, not a block: *Update* of several selected stacks and the script
-  write the same lines into their log and go on.
+  the compose file. A *new* one is deployed only from that dialog: *Update* of several selected stacks and the script
+  (the API token) are refused, with the setting named.
 - **Activity**: what happened, newest first. Every change, written when it ends: deploy, update, start / stop /
   restart / delete, roll back, container, image, network, volume and secret changes, the automatic update, the backup; with
   its result (and error), how long it took and where it came from (*page*, *script*: the API token, *schedule*: the
@@ -490,6 +490,9 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   forwarding can make every client look like one address: then all of them share the 16. Put a reverse proxy in front
   and name it in `STACK_UI_TRUSTED_PROXIES`; never name the forwarder itself, which would let any client claim an
   address in `X-Forwarded-For` and get around the sign-in throttle.
+- **Two-step sign-in** (*Settings*, with a password set): signing in also takes the 6-digit code of an authenticator
+  app (RFC 6238). Set it up with the key shown, confirm with one code. A lost phone: remove the `totp_secret` line
+  from `settings.json` in the data folder on the host. A backup of the data folder holds the key: keep it private.
 - The port binds to `127.0.0.1` by default. Use HTTPS (a reverse proxy) when you open it on a network.
 - The page sends a Content-Security-Policy: only its own scripts run (a nonce per request), they talk only to the
   page's own server, and no other site can frame it.

@@ -343,15 +343,18 @@ def plan(folder: Path, compose_file: str, env_file: str | None = None) -> dict:
             'missing_secrets': missing_secrets(compose), **checks}
 
 
+def risks_of(compose: bytes | None, env: bytes | None) -> list[str]:
+    if compose is None:
+        return []
+    return preflight.check(compose.decode('utf-8', 'replace'), None if env is None else env.decode('utf-8', 'replace'), [], [],
+                           stacks_dir=STACKS_DIR.as_posix() if STACKS_DIR else '')['risks']
+
+
 def deployed_risks(folder: Path, compose_file: str, env_file: str | None) -> set[str]:
     """The risks of the files of the stack's last deploy: those were accepted then."""
     record = record_dir(folder)
-    compose = read_plain(record / compose_file)
     env = read_plain(record / env_file) if env_file else None
-    if compose is None:
-        return set()
-    return set(preflight.check(compose.decode('utf-8', 'replace'), env and env.decode('utf-8', 'replace'), [], [],
-                               stacks_dir=STACKS_DIR.as_posix() if STACKS_DIR else '')['risks'])
+    return set(risks_of(read_plain(record / compose_file), env))
 
 
 def in_pod_args(folder: Path, compose_file: str) -> list[str]:

@@ -1,0 +1,21 @@
+---
+# The published image against the known vulnerabilities, weekly: a release is built once, its system packages age.
+# A failed run (GitHub mails it) means a fix exists; a new release builds the image with it.
+name: scan
+on:
+  schedule:
+    - cron: "17 5 * * 1"    # Monday, 05:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ghcr.io/pusztaia/stack-ui:latest
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table

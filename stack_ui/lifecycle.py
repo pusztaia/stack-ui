@@ -55,7 +55,7 @@ def pull_images(folder: Path, compose_file: str, env_file: str | None, services:
 
 def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dry_run: bool = False,
            pull: bool = True, recreate: bool = False, point: bool = True, trusted: bool = True, before_up=None,
-           services: list[str] | None = None, log=print) -> str:
+           services: list[str] | None = None, refuse_new_risks: bool = False, log=print) -> str:
     """Create or update the stack. approve(containers) decides about containers in its way. pull pulls first
     (before anything is removed) and recreates every container; recreate does it without a pull (after a
     secret changed). point: keep what the stack ran with as its rollback point (an update of a stack that was
@@ -63,7 +63,8 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
     schedule may deploy again by itself (schedule.approve_hashes). before_up(hashes) is called after the pull, right
     before anything is changed, with the SHA-256 of the files about to be used (None when one could not be read);
     it may raise StackError. services: only these compose services are pulled and brought up
-    (the others are left as they are). Returns 'create' or 'update'."""
+    (the others are left as they are). refuse_new_risks: a setting that gives control of the host and that the
+    last deploy did not have stops it (only the page's dialog accepts one). Returns 'create' or 'update'."""
     p = st.plan(folder, compose_file, env_file)
     if p['missing_secrets']:
         raise st.StackError('these Podman secrets do not exist yet: ' + ', '.join(p['missing_secrets'])
@@ -76,6 +77,12 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
         log(f'would {p["action"]} the stack "{folder.name}"'
             + (f'; first it asks to remove {", ".join(st.cname(c) for c in p["blocking"])}' if p['blocking'] else ''))
         return p['action']
+    def refuse(risks: list[str]) -> None:
+        if risks and refuse_new_risks:
+            raise st.StackError('not deployed: new settings that give control of the host (' + '; '.join(risks)
+                                + '): accept them in the Update dialog of the stack on the page')
+
+    refuse([r['text'] for r in p['risks'] if r['new']])
     if p['blocking'] and not approve(p['blocking']):
         raise st.StackError('not deployed: the containers in its way are still there')
     # a point still pending (the update that wrote it never finished) is the last good state: a retry must not
@@ -90,6 +97,8 @@ def deploy(folder: Path, compose_file: str, env_file: str | None, *, approve, dr
     # what the containers are brought up with, read once, now: the record and the hashes are made from these
     # bytes, not from what a container may have put into the folder by the time `up` has finished
     snap = st.snapshot(folder, compose_file, env_file)
+    old = st.deployed_risks(folder, compose_file, env_file)   # the pull took long: the files may have changed
+    refuse([r for r in st.risks_of(snap.get(compose_file), snap.get(env_file) if env_file else None) if r not in old])
     if before_up is not None:
         before_up(st.hashes(snap))
     for c in p['blocking']:
