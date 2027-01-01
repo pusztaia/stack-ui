@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.4
 
 - The *Create* / *Update* dialog warns about compose settings that give a container control of the host
   (`privileged`, the Podman socket, a system folder, a dangerous capability, ...); one the last deploy did not have
