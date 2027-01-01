@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.5
 
 - Two-step sign-in (*Settings*): the password and a code from an authenticator app.
 - Security: a new compose setting that gives control of the host is deployed only when it is accepted in the *Update*
