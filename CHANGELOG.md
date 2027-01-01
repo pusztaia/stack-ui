@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security: the image is built on Python 3.14.11 (CVE-2026-119170).
+
 ## 1.2.5
 
 - Two-step sign-in (*Settings*): the password and a code from an authenticator app.
