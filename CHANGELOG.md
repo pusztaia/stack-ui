@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.6
 
 - Security: the image is built on Python 3.14.11 (CVE-2026-119170).
 
