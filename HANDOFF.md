@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2026-12-27, after 1.1.20)
+# Handoff: Stack UI (2027-01-01, after 1.2.4)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,22 +6,72 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.1.20** (tag `v1.1.20`, commit `f73767e`, image on ghcr.io, GitHub release marked Latest).
-  Unreleased (`## Unreleased` in `CHANGELOG.md`): the `.history` link fix and the second UI round (12 findings).
-  Only `main` exists on GitHub; no open PR or issue.
-- The owner was told how to install it on the Pi (`python stacks\stack-ui\install-stack-ui.py`, the image tag
-  `1` follows 1.x); not yet confirmed that the Pi runs 1.1.20.
-- The next release is **1.2.0** (numbering: after X.Y.20 comes X.(Y+1).0), then 1.2.1 …
-- Untracked: `backup/` (an `omniroute-module-…` copy, not ours: leave it alone, never commit it).
-- Last runs: 758 tests OK on Windows (32 skipped) and on Linux (`--wsl`); ruff clean; every GitHub run green.
-- CI since `da8ed22`: `test.yml` runs on branch pushes and pull requests only; a tag's tests run inside
-  `release.yml` (it calls `test.yml`).
-- History rewrite (2026-12-23): every Claude co-author line was removed from all commits (`git filter-branch
-  --msg-filter`, tags rewritten, the ruleset turned off for the force push and back on). GitHub's Contributors
-  sidebar may still show *claude* from its cache and the old `refs/pull/*`: only GitHub Support can clear that
-  (offered to draft the text; no answer). `~/.claude/settings.json` has `attribution` set to empty.
-- Docs: `docs/HOWTO.md` is the user guide (steps 1–17, then the Reference moved from the README); the README is a
-  short overview. A feature change updates the HOWTO.
+- Latest release: **1.2.4** (tag `v1.2.4`, commit `2b90214`, image on ghcr.io, GitHub release marked Latest). Nothing
+  under `## Unreleased`. Only `main` exists. The next release is 1.2.5 (after X.Y.20 comes X.(Y+1).0).
+- The owner installs it with `python stacks\stack-ui\install-stack-ui.py`; not confirmed that the Pi runs 1.2.4.
+- Untracked: `backup/` (not ours: leave it alone, never commit it).
+- Last runs: 788 tests OK on Windows (35 skipped) and on Linux (`--wsl`); ruff clean.
+- CI: `test.yml` runs on branch pushes and pull requests, `release.yml` on a tag (it calls `test.yml`). `test.yml`
+  extracts the page's script itself ("page script syntax"): a change to the `<script>` tag must reach it, the local
+  suite does not run that step.
+- Docs: `docs/HOWTO.md` is the user guide; the README is a short overview with desktop screenshots
+  (`docs/screenshots/`, demo data). A feature change updates the HOWTO.
+
+## 1.2.0 – 1.2.4 (CHANGELOG.md has the list)
+
+- 1.2.0: the `.history` link fix and the second UI round. 1.2.1 / 1.2.2: security and review fixes (protected
+  containers and secrets, connections per address, size-limited link-safe reads). 1.2.3: confirmations, keyboard,
+  screen reader, iPhone fixes (from the Vercel web interface guidelines; their minor findings stay open).
+- 1.2.4, compose risks: `preflight._risks` (privileged, `pid: host`, dangerous capabilities, unconfined
+  seccomp / apparmor, disk devices, system folders, sockets, the stacks folder; `extends` / `include` only reported).
+  `stacks.plan` marks each `new` against the last deploy's record; the dialog lists them and asks for a tick on a new
+  one. A page warning only: bulk *Update* and the script log it and go on.
+- 1.2.4, CSP: `Handler.send_page` puts a per-request nonce into `__NONCE__` (page and sign-in page); `img-src` allows
+  http / https for the Links icons. Not seen: an external icon loading under it.
+
+## In progress: backup of a stack's data (brainstorming, no design doc yet)
+
+- Decided: against a bad update; automatic before *Update*; no media files.
+- Facts: a stack's data is usually in host folders (bind mounts), which Stack UI's container does not see.
+- Proposed, not yet confirmed by the owner: a short-lived helper container that sees only that stack's folders, no
+  network (better for security than mounting the data root into Stack UI). Flow: pull, stop, copy, start; one copy per
+  stack, tied to the rollback point; no `Update` without the copy when space is short; `:ro` mounts skipped, subfolders
+  can be excluded.
+- Next: the short design for approval (`docs/superpowers/specs/`), then the plan.
+
+## Open, nothing started
+
+- The update check felt slow on the Pi: each registry answered in 0.8–1.5 s. Waiting for the owner's timing of
+  `registry.stack_images()` and `registry.updates(True)` and how long *Checking…* stays.
+- Security ideas offered: HTTPS (reverse proxy; the owner had dropped it), the API token refused for a deploy with a
+  new compose risk.
+- Feature ideas offered: a "what takes the space" view, CPU / memory / temperature history, a notice of a new Stack UI
+  version.
+- **Jellyfin and qBittorrent icons still missing on the Pi** (after 1.1.11). Waiting for the owner's output of
+  read-only `curl` checks on the Pi (Jellyfin port 8096: the `<link … icon>` of `/web/` and the status of
+  `/web/favicon.ico`; qBittorrent port 8080: its `<link … icon>`, and `/images/qbittorrent32.png` with and without a
+  foreign `Referer`). Suspicions, unconfirmed: qBittorrent's CSRF check answers 401 to an image request whose
+  Referer is another page (fix: `referrerpolicy="no-referrer"` on the `.lk-ico img`) and its icon lives under
+  `/images/`; newer Jellyfin keeps its icon elsewhere than `/web/favicon.ico`. Fix with a failing test first.
+- **The owner has not chosen the icon rule** for their own apps: 1) every own app also serves its icon at
+  `/favicon.ico` (written into `stacks/NEW-STACK.md` and `stacks/CLAUDE.md`, local only; no Stack UI change), or
+  2) a compose label `stack-ui.icon: <path>` read by Stack UI (new code; the value is untrusted stack data: validate).
+  Homestock and portfolio may still show letters. The Asus router is https with its own certificate: the browser
+  refuses its images.
+- **The Pi's SD card**: on 2026-12-21 4.8 GB free of 29 GB (images 14.8 GB, journal 2.7 GB). After the owner's
+  cleanup (2026-12-22): 15 GB free (45 % used); 61 images (14 in use) 7.4 GB, 1.1 GB reclaimable; journal 161 MB;
+  15 containers (the owner removed Home Assistant's container for space; its image may still be on disk, its data
+  and `home-assistant_v2.db` stay in its host folder). Not `podman image prune -a`: it removes the rollback points'
+  images. Asked whether the kept images could be archived to the SSD: two ways offered, A) Stack
+  UI saves a replaced point's images as tar files into a set folder and loads them back on roll back (new code;
+  the archive holds whole images, the SD card frees only their own layers), B) move Podman's storage (`graphroot`)
+  to the SSD (no code; recommended). The owner has not chosen.
+- Ideas raised, not asked for: a "N hidden" hint outside *Edit*; the stack heading as a link to the stack; a tag on
+  a restarting or unhealthy container's link; moving added links up and down.
+- Not checked on a real device: touch sizes, the tablet layout, the screen-reader words.
+- Roadmap: every step is released; only the in-browser container terminal stays parked (the owner's call).
+- Older, in 1.2.0 and not checked: a real iPhone (the editor overlay in Safari); rapid view changes log a harmless
+  `ViewTransition AbortError` (`swapView`).
 
 ## 1.1.20 (the design refresh from the 2027-trends UI review, all 13 findings)
 
@@ -46,22 +96,11 @@ never committed); this file only says where the work stands.
 - Not checked: the version number is hidden in the phone bar (Settings shows it); view transitions seen only in
   Chromium; full Tab order not walked.
 
-## Unreleased after 1.1.20
-
-- Security: `stackfiles.backup()` creates the history copy with `O_EXCL | O_NOFOLLOW` inside a held `.history`
-  folder; `st.match_owner` does not chown through a link. A ponytail audit found both; it did not read podman_api,
-  registry, run_compose, schedule, autoupdate, preflight, health, the page script, client or tools.
-- Page: Containers cards below 1000 px with a ⋯ menu; editor line numbers and colours (`codeBox`, `highlight`,
-  `paintCode`, `.code-text`); *Go to* buttons (`.go-top`, `.go-more`), grouped side menu, skip link; `emptyState`;
-  Settings switches; `markEmptyColumns`.
-- Not checked: a real iPhone (the editor overlay in Safari), a problem row's left edge, Images / Activity /
-  Resources with data. Rapid view changes log a harmless `ViewTransition AbortError` (from 1.1.20, `swapView`).
-
 ## Released 1.1.4 – 1.1.19 (for context)
 
 - 1.1.4: layout and polish from the UI review (side menu scroll, tablet cards, 44 px touch buttons, `.sr` words).
 - 1.1.5: the theme set before the page is drawn (`<script id="theme-boot">` in `<head>`: keep its `id`, the tests
-  find the main script by a bare `<script>`), the system's light or dark mode followed, font sizes in rem on seven
+  find the main script by its `<script nonce=…>`), the system's light or dark mode followed, font sizes in rem on seven
   `--fs-*` steps.
 - 1.1.6 – 1.1.10: the **Links** view (Heimdall's replacement), design in
   `docs/superpowers/specs/2026-12-19-links-design.md` (its "Later additions" list the changes after 1.1.6):
@@ -123,36 +162,9 @@ never committed); this file only says where the work stands.
   its copy and is idle. Tests: `tests/test_power_queue.py`, `page_logic.js` (queueHtml, the selection bar),
   `test_page_escape` (the queue's error and busy text), `test_operations` (the answer's shape).
 
-## Open, nothing started
-
-- **Jellyfin and qBittorrent icons still missing on the Pi** (after 1.1.11). Waiting for the owner's output of
-  read-only `curl` checks on the Pi (Jellyfin port 8096: the `<link … icon>` of `/web/` and the status of
-  `/web/favicon.ico`; qBittorrent port 8080: its `<link … icon>`, and `/images/qbittorrent32.png` with and without a
-  foreign `Referer`). Suspicions, unconfirmed: qBittorrent's CSRF check answers 401 to an image request whose
-  Referer is another page (fix: `referrerpolicy="no-referrer"` on the `.lk-ico img`) and its icon lives under
-  `/images/`; newer Jellyfin keeps its icon elsewhere than `/web/favicon.ico`. Fix with a failing test first.
-- **The owner has not chosen the icon rule** for their own apps: 1) every own app also serves its icon at
-  `/favicon.ico` (written into `stacks/NEW-STACK.md` and `stacks/CLAUDE.md`, local only; no Stack UI change), or
-  2) a compose label `stack-ui.icon: <path>` read by Stack UI (new code; the value is untrusted stack data: validate).
-  Homestock and portfolio may still show letters. The Asus router is https with its own certificate: the browser
-  refuses its images.
-- **The Pi's SD card**: on 2026-12-21 4.8 GB free of 29 GB (images 14.8 GB, journal 2.7 GB). After the owner's
-  cleanup (2026-12-22): 15 GB free (45 % used); 61 images (14 in use) 7.4 GB, 1.1 GB reclaimable; journal 161 MB;
-  15 containers (the owner removed Home Assistant's container for space; its image may still be on disk, its data
-  and `home-assistant_v2.db` stay in its host folder). Not `podman image prune -a`: it removes the rollback points'
-  images. Asked whether the kept images could be archived to the SSD: two ways offered, A) Stack
-  UI saves a replaced point's images as tar files into a set folder and loads them back on roll back (new code;
-  the archive holds whole images, the SD card frees only their own layers), B) move Podman's storage (`graphroot`)
-  to the SSD (no code; recommended). The owner has not chosen.
-- Ideas raised, not asked for: a "N hidden" hint outside *Edit*; the stack heading as a link to the stack; a tag on
-  a restarting or unhealthy container's link; moving added links up and down.
-- Not checked on a real device: touch sizes, the tablet layout, the screen-reader words.
-- Roadmap: every step is released; only the in-browser container terminal stays parked (the owner's call).
-
 ## Checking a page change
 
-- Mock demo: `review_demo.py` (5 stacks, port 18789) in the previous session's scratchpad (may be gone after a
-  reboot): it starts `server.Handler` on `tests.mock_libpod.MockPodman` on port 18789. Rebuild it from `tests/support.py` if missing.
+- Mock demo: a scratch script that starts `server.Handler` on `tests.mock_libpod.MockPodman` on port 18789. Rebuild it from `tests/support.py` if missing.
   The mock containers publish no ports: for the Links view, replace `api` in the browser console so
   `/api/containers` returns containers with `ports` (`{host, port, container, protocol}`), then call `viewLinks()`.
 - On Windows `/proc` is missing, so the line on top stays empty in the demo: set `HOST = {...}; renderHostBar()`.
