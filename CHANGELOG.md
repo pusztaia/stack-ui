@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.7
 
 - Two-step sign-in: the setup shows a QR code for the authenticator app.
 
