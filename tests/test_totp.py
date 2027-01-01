@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
+from stack_ui import qr
 from tests.support import Base, fresh_server
 
 RFC_SECRET = base64.b32encode(b'12345678901234567890').decode()
@@ -38,6 +39,7 @@ class TotpTest(Base):
         started = self.auth.two_step({'action': 'start'})
         self.assertIn(f'secret={started["secret"]}', started['uri'])
         self.assertTrue(started['uri'].startswith('otpauth://totp/'))
+        self.assertEqual(started['qr'], qr.matrix(started['uri']))
         with self.assertRaises(ValueError):
             self.auth.two_step({'action': 'enable', 'code': 'abc'})
         self.assertFalse(self.auth.settings_view()['totp'])

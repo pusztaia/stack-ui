@@ -491,7 +491,8 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   and name it in `STACK_UI_TRUSTED_PROXIES`; never name the forwarder itself, which would let any client claim an
   address in `X-Forwarded-For` and get around the sign-in throttle.
 - **Two-step sign-in** (*Settings*, with a password set): signing in also takes the 6-digit code of an authenticator
-  app (RFC 6238). Set it up with the key shown, confirm with one code. A lost phone: remove the `totp_secret` line
+  app (RFC 6238). Set it up by scanning the QR code (or with the key shown, or on the phone itself with the link),
+  then confirm with one code. A lost phone: remove the `totp_secret` line
   from `settings.json` in the data folder on the host. A backup of the data folder holds the key: keep it private.
 - The port binds to `127.0.0.1` by default. Use HTTPS (a reverse proxy) when you open it on a network.
 - The page sends a Content-Security-Policy: only its own scripts run (a nonce per request), they talk only to the

@@ -444,6 +444,7 @@
     .selbar { bottom: calc(72px + env(safe-area-inset-bottom)); }
     .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); right: max(18px, env(safe-area-inset-right)); }
   }
+.qr { display: block; width: min(225px, 100%); aspect-ratio: 1; margin: 0 auto 12px; }
 </style>
 </head>
 <body>
@@ -3020,6 +3021,13 @@ function renderResources() {
   $('res-body').innerHTML = `${RES.error ? errBox(RES.error) : ''}${hostPanel}${table}`;
 }
 
+// black on white in both themes, with the four modules of margin a reader needs
+function qrSvg(rows) {
+  const side = rows.length + 8;
+  const path = rows.map((row, y) => [...row].map((dot, x) => (dot === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '')).join('')).join('');
+  return `<svg class="qr" viewBox="0 0 ${side} ${side}" role="img" aria-label="QR code of the key" shape-rendering="crispEdges">
+    <rect width="${side}" height="${side}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+}
 function twoStepForm(id, label) {
   return `<form id="two-form" class="head-actions" style="justify-content:flex-end">
     <input type="text" id="two-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Code" aria-label="Code from the authenticator app" style="width:9em" required>
@@ -3090,7 +3098,8 @@ async function viewSettings() {
   $('two-start')?.addEventListener('click', async () => {
     let r;
     try { r = await twoStep({ action: 'start' }); } catch (err) { $('two-msg').innerHTML = errBox(err.message); return; }
-    $('two-body').innerHTML = `<p class="small">1. Add this key to the app, or on this device <a href="${esc(r.uri)}">open it in the app</a>:</p>
+    $('two-body').innerHTML = `<p class="small">1. Scan this with the app, on this device <a href="${esc(r.uri)}">open it in the app</a>, or type the key in:</p>
+      ${qrSvg(r.qr)}
       <pre>${esc(r.secret.match(/.{1,4}/g).join(' '))}</pre><p class="small">2. Enter the code the app shows.</p>${twoStepForm('two-on', 'Turn on')}`;
     twoSend('enable');
   });

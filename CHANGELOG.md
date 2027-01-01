@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Two-step sign-in: the setup shows a QR code for the authenticator app.
+
 ## 1.2.6
 
 - Security: the image is built on Python 3.14.11 (CVE-2026-119170).

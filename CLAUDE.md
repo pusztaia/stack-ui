@@ -30,7 +30,7 @@ has its own `stacks/CLAUDE.md` and is gitignored: never commit, push or publish 
 | `lifecycle.py` | deploy, start / stop / delete, roll back: everything around them |
 | `core.py` | the shared settings, the one change lock (`operation()`, `Conflict`, `CURRENT`), protected stacks |
 | `backups.py` | the backup of the data folder (download, or `STACK_UI_BACKUP_DIR`) |
-| `auth.py`, `stackfiles.py`, `stackops.py`, `registry.py`, `usage.py`, `image_ops.py`, `podman_objects.py`, `autoupdate.py` | the parts behind the routes |
+| `auth.py` (and `qr.py`, the QR code of the two-step key), `stackfiles.py`, `stackops.py`, `registry.py`, `usage.py`, `image_ops.py`, `podman_objects.py`, `autoupdate.py` | the parts behind the routes |
 | `server.py` | HTTP: sign-in, sessions, the route table `ROUTES`, start-up |
 
 `page.html` is the whole front end. `client/stack-ui-client.py` deploys from a script (API token). `tools/`:

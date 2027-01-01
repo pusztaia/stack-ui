@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from . import __version__
+from . import qr
 from . import stacks as st
 
 HASH_ITERATIONS = 600_000   # new hashes; an older hash keeps the count it was made with
@@ -101,8 +102,8 @@ def two_step(data: dict) -> dict:
     on = bool(totp_secret())
     if action == 'start' and not on:
         TOTP['pending'] = base64.b32encode(secrets.token_bytes(20)).decode()
-        return {'secret': TOTP['pending'],
-                'uri': f'otpauth://totp/Stack%20UI?secret={TOTP["pending"]}&issuer=Stack%20UI'}
+        uri = f'otpauth://totp/Stack%20UI?secret={TOTP["pending"]}&issuer=Stack%20UI'
+        return {'secret': TOTP['pending'], 'uri': uri, 'qr': qr.matrix(uri)}
     if action == 'enable' and not on and TOTP['pending']:
         secret, value = TOTP['pending'], TOTP['pending']
     elif action == 'disable' and on:
