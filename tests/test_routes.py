@@ -38,7 +38,7 @@ class RouteTableTest(Base):
         self.assertEqual(page_only, [
             'GET backup', 'GET backup/download', 'GET links', 'GET schedule', 'GET settings', 'POST backup/save',
             'POST links', 'POST schedule', 'POST schedule/ack', 'POST schedule/run',
-            'POST settings/token', 'POST settings/totp', 'POST stacks/auto', 'POST stacks/{name}/auto'])
+            'POST settings/password', 'POST settings/token', 'POST settings/totp', 'POST stacks/auto', 'POST stacks/{name}/auto'])
 
 
 if __name__ == '__main__':

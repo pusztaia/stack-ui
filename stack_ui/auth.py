@@ -1,4 +1,4 @@
-"""The settings file (the API token's hash, the two-step sign-in secret) and the page password's hash."""
+"""The settings file (the API token's hash, the two-step sign-in secret, a changed password) and the page password's hash."""
 import base64
 import hashlib
 import hmac
@@ -12,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from . import qr
 from . import stacks as st
+from .core import Busy
 
 HASH_ITERATIONS = 600_000   # new hashes; an older hash keeps the count it was made with
 SETTINGS_FILE = Path(os.environ.get('STACK_UI_SETTINGS_FILE') or st.DATA / 'settings.json')
@@ -19,6 +20,7 @@ SETTINGS_LOCK = threading.Lock()
 clock = time.time          # the tests set the time
 TOTP = {'pending': '', 'used': 0}   # a secret shown but not confirmed yet; the time step of the last code taken
 TOTP_LOCK = threading.Lock()
+WRONG_CURRENT: list[float] = []   # when Settings > Password was given a wrong current password
 
 
 def load_settings() -> dict:
@@ -121,6 +123,36 @@ def two_step(data: dict) -> dict:
         write_settings(current)
     TOTP['pending'] = ''
     return {'totp': bool(value)}
+
+
+def current_password_hash(base: str) -> str:
+    """The hash that signs in: the one changed in Settings while it replaces this base (the hash the page started
+    with), else the base. So a new password set on the host wins again."""
+    data = load_settings()
+    return str(data['password_hash']) if data.get('password_hash') and data.get('password_base') == token_hash(base) else base
+
+
+def change_password(data: dict, base: str) -> None:
+    """{current, new, code (with two-step sign-in)}: a stolen session alone cannot change the password."""
+    current, new, code = (str(data.get(k) or '') for k in ('current', 'new', 'code'))
+    if not base:
+        raise ValueError('this page has no password')
+    if len(new) < 10:
+        raise ValueError('the new password needs at least 10 characters')
+    now = clock()
+    WRONG_CURRENT[:] = [t for t in WRONG_CURRENT if now - t < 900]
+    if len(WRONG_CURRENT) >= 5:
+        raise Busy('too many attempts: wait a few minutes')
+    if not check_password(current, current_password_hash(base)):
+        WRONG_CURRENT.append(now)
+        raise ValueError('the current password is not right')
+    if totp_secret() and not use_code(code):
+        raise ValueError('that code is not right: enter the one the app shows now')
+    hashed = hash_password(new, HASH_ITERATIONS)
+    with SETTINGS_LOCK:
+        settings = load_settings()
+        settings.update(password_hash=hashed, password_base=token_hash(base))
+        write_settings(settings)
 
 
 def settings_view() -> dict:

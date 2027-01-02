@@ -112,6 +112,14 @@ def new_session() -> tuple[str, str]:
     return sid, token
 
 
+def password_route(data: dict) -> dict:
+    change_password(data, Config.password_hash)
+    with LOGIN_LOCK:
+        SESSIONS.clear()          # every device signs in again, this one too
+    activity.sign_in('', 'ok', 'password changed')
+    return {'ok': True}
+
+
 LOGIN_PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Stack UI</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -193,6 +201,7 @@ def operation_route(args, data, query):
 ROUTES = [
     route('GET', 'settings', lambda a, d, q: settings_view(), page_only=True),
     route('POST', 'settings/token', lambda a, d, q: api_token(d), page_only=True),
+    route('POST', 'settings/password', lambda a, d, q: password_route(d), page_only=True),
     route('POST', 'settings/totp', lambda a, d, q: two_step(d), page_only=True),
     route('GET', 'operation', lambda a, d, q: operation_route(a, d, q)),
     route('POST', 'operation/cancel', lambda a, d, q: cancel_operation(d)),
@@ -474,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
         password = password if isinstance(password, str) else ''
         user = body.get('username') if isinstance(body, dict) else ''
         user = user if isinstance(user, str) else ''
-        right = check_password(password, Config.password_hash)   # always checked: the time says nothing about the name
+        right = check_password(password, current_password_hash(Config.password_hash))   # always checked: the time says nothing about the name
         if Config.username:
             right = secrets.compare_digest(user.encode('utf-8'), Config.username.encode('utf-8')) and right
         two = bool(totp_secret())

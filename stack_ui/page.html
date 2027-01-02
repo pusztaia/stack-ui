@@ -3056,6 +3056,17 @@ async function viewSettings() {
         : 'Off. When on, signing in also takes a code from an authenticator app (Passwords on iPhone, for one). Use HTTPS with it: over plain HTTP the session can still be read.'}</p>
       <div id="two-body">${st.totp ? twoStepForm('two-off', 'Turn off')
         : '<div class="head-actions" style="justify-content:flex-end"><button id="two-start">Set up</button></div>'}</div>
+    </section>
+    <section class="panel settings-panel">
+      <h2>Password</h2>
+      <div id="pw-msg"></div>
+      <p class="muted small">At least 10 characters. Every device then signs in again, this one too.</p>
+      <form id="pw-form">
+        ${[['pw-current', 'Current password', 'current-password'], ['pw-new', 'New password', 'new-password'], ['pw-again', 'New password again', 'new-password']].map(([id, label, auto]) =>
+          `<label class="field"><span>${label}</span><input type="password" id="${id}" autocomplete="${auto}" required${auto === 'new-password' ? ' minlength="10"' : ''}></label>`).join('')}
+        ${st.totp ? '<label class="field"><span>Code from the authenticator app</span><input type="text" id="pw-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>' : ''}
+        <div class="head-actions" style="justify-content:flex-end"><button>Change password</button></div>
+      </form>
     </section>` : ''}
     <section class="panel settings-panel">
       <h2>Scheduled check</h2>
@@ -3095,6 +3106,14 @@ async function viewSettings() {
     catch (err) { $('two-msg').innerHTML = errBox(err.message); }
   });
   if ($('two-off')) twoSend('disable');
+  $('pw-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if ($('pw-new').value !== $('pw-again').value) { $('pw-msg').innerHTML = errBox('the two new passwords differ'); return; }
+    try {
+      await api('/api/settings/password', { method: 'POST', body: JSON.stringify({ current: $('pw-current').value, new: $('pw-new').value, code: $('pw-code')?.value || '' }) });
+      location.replace('/');
+    } catch (err) { $('pw-msg').innerHTML = errBox(err.message); }
+  });
   $('two-start')?.addEventListener('click', async () => {
     let r;
     try { r = await twoStep({ action: 'start' }); } catch (err) { $('two-msg').innerHTML = errBox(err.message); return; }

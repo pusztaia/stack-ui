@@ -490,6 +490,11 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   forwarding can make every client look like one address: then all of them share the 16. Put a reverse proxy in front
   and name it in `STACK_UI_TRUSTED_PROXIES`; never name the forwarder itself, which would let any client claim an
   address in `X-Forwarded-For` and get around the sign-in throttle.
+- **Changing the password** (*Settings → Password*): the current one, the new one twice (at least 10 characters) and,
+  with two-step sign-in, a code. Every device signs in again. The new hash is kept in `settings.json` (so a backup
+  holds it); the one set at the install stays on the host. **Forgotten:** set a new one on the host as at the install
+  (or delete `password_hash` from `settings.json`, which brings the installed one back) and restart the container; a
+  password set on the host replaces the changed one.
 - **Two-step sign-in** (*Settings*, with a password set): signing in also takes the 6-digit code of an authenticator
   app (RFC 6238). Set it up by scanning the QR code (or with the key shown, or on the phone itself with the link),
   then confirm with one code. A lost phone: remove the `totp_secret` line

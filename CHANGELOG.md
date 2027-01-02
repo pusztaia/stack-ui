@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- *Settings → Password*: change the page's password in the page (current password, and a code with two-step sign-in).
+  Every device then signs in again. A password set on the host afterwards replaces it.
+
 ## 1.2.7
 
 - Two-step sign-in: the setup shows a QR code for the authenticator app.
