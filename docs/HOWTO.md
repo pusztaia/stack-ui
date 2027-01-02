@@ -244,8 +244,9 @@ its data folder. *Settings > Backup*:
 - *Download backup*: a `stack-ui-backup-<date>-<time>.tar.gz` to your browser (it survives losing the host);
 - *Save on the server*: into `STACK_UI_BACKUP_DIR`, keeping the newest `STACK_UI_BACKUP_KEEP` (10).
 
-It waits until no change runs. It does **not** hold the stacks folder, the page's password, the secrets' values,
-the stacks' volumes or the images: back those up your own way. Restore: [Backup](#backup) in the Reference.
+It waits until no change runs. It does **not** hold the stacks folder, the password set at the install, the secrets'
+values, the stacks' volumes or the images: back those up your own way. It does hold the hash of a password changed in
+*Settings* and the two-step key: keep the file private. Restore: [Backup](#backup) in the Reference.
 
 ## 15. Deploy from a script
 
@@ -496,7 +497,10 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   with two-step sign-in, a code. Every device signs in again. The new hash is kept in `settings.json` (so a backup
   holds it); the one set at the install stays on the host. **Forgotten:** set a new one on the host as at the install
   (or delete `password_hash` from `settings.json`, which brings the installed one back) and restart the container; a
-  password set on the host replaces the changed one.
+  password set on the host replaces the changed one. An API token keeps working: revoke it if someone else may have
+  been signed in. Five wrong passwords or codes in *Settings* stop that session's tries for 15 minutes.
+- **A damaged `settings.json`** (it cannot be read): nobody can sign in, so that an old password does not come back.
+  Delete the file on the host (or restore it from a backup) and restart the container.
 - **Two-step sign-in** (*Settings*, with a password set): signing in also takes the 6-digit code of an authenticator
   app (RFC 6238). Set it up by scanning the QR code (or with the key shown, or on the phone itself with the link),
   then confirm with one code. A lost phone: remove the `totp_secret` line

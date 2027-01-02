@@ -144,6 +144,21 @@ class LiveLogsTest(Base):
         _, resp = self.open(path, {'Authorization': f'Bearer {api_token}'}, token=False)
         self.assertEqual(resp.status, 200)
 
+    def test_a_stream_ends_with_its_session(self):
+        self.patch(self.ui.auth, 'SETTINGS_FILE', self.tmp / 'settings.json')
+        self.patch(self.ui.podman_objects, 'LOG_HEARTBEAT', 0.1)
+        self.ui.Config.password_hash = self.ui.hash_password('right-password', 1000)
+        sid, page_token = self.ui.new_session()
+        _, resp = self.open('/api/containers/web/logs/stream',
+                            {'Cookie': f'stack_ui_session={sid}', 'X-UI-Token': page_token}, token=False)
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(self.message(resp), {'hb': 1})
+        self.ui.SESSIONS.clear()
+        for _ in range(50):          # it ends by itself (no end_log here); 5 s of heartbeats: it did not
+            if not resp.readline():
+                return
+        self.fail('the stream went on after its session ended')
+
     def test_the_one_shot_logs_route_is_unchanged(self):
         self.mock.logs['id-web'] = b'hello\nworld\n'
         _, resp = self.open('/api/containers/web/logs?tail=200')

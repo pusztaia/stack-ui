@@ -660,10 +660,12 @@ function openMenu(anchor, items) {
   m.hidden = false;
   m.dataset.for = anchor.dataset.name || '';
   const r = anchor.getBoundingClientRect();
-  const z = Number(getComputedStyle(document.documentElement).zoom) || 1;   // the screen's pixels into the zoomed page's
+  // on a zoomed page (4K) the window is in screen pixels; whether a rect is too depends on the browser: measured
+  const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
+  const k = m.getBoundingClientRect().width / m.offsetWidth || 1;
   const w = m.offsetWidth; const h = m.offsetHeight;
-  m.style.left = `${Math.max(8, Math.min(r.right / z - w, innerWidth / z - w - 8))}px`;
-  m.style.top = `${(r.bottom / z) + 4 + h > innerHeight / z ? Math.max(8, r.top / z - h - 4) : r.bottom / z + 4}px`;
+  m.style.left = `${Math.max(8, Math.min(r.right / k - w, innerWidth / z - w - 8))}px`;
+  m.style.top = `${(r.bottom / k) + 4 + h > innerHeight / z ? Math.max(8, r.top / k - h - 4) : r.bottom / k + 4}px`;
   m.onclick = (e) => {
     const b = e.target.closest('button[data-i]');
     if (!b) return;
@@ -3064,7 +3066,7 @@ async function viewSettings() {
     <section class="panel settings-panel">
       <h2>Password</h2>
       <div id="pw-msg"></div>
-      <p class="muted small">At least 10 characters. Every device then signs in again, this one too.</p>
+      <p class="muted small">At least 10 characters. Every device then signs in again, this one too. An API token keeps working after a password change: if someone else may have been signed in, revoke it above.</p>
       <form id="pw-form">
         ${[['pw-current', 'Current password', 'current-password'], ['pw-new', 'New password', 'new-password'], ['pw-again', 'New password again', 'new-password']].map(([id, label, auto]) =>
           `<label class="field"><span>${label}</span><input type="password" id="${id}" autocomplete="${auto}" required${auto === 'new-password' ? ' minlength="10"' : ''}></label>`).join('')}
@@ -3154,7 +3156,7 @@ async function loadBackup() {
   $('bk').innerHTML = `
     <div id="bk-msg"></div>
     <details class="more-about"><summary>What is in it</summary><p class="muted small">This page's own state: the API token's hash, the daily check's settings, the files of each stack's last
-      deploy and the rollback points. Not in it: the stacks' folders, the password, the Podman secrets' values, volumes and images.
+      deploy and the rollback points. It also holds the hash of a password changed here and the two-step key: keep it private. Not in it: the stacks' folders, the password set at the install, the Podman secrets' values, volumes and images.
       Restoring is done by hand (docs/HOWTO.md: <i>Backup</i>).</p></details>
     ${b.ready ? `<p class="muted small">On the server: <code>${esc(b.folder)}</code> (the newest ${b.keep} are kept).</p>`
       : '<p class="muted small">No backup folder on the server: mount one into the container and set <code>STACK_UI_BACKUP_DIR</code> to it. The download works without it.</p>'}

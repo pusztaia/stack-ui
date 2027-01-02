@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Security: a sign-in that is still running when the password changes gets no session, and open log streams of the
+  ended sessions close.
+- Security: wrong passwords and codes in *Settings* are limited per session (parallel requests too, and turning
+  two-step sign-in off), and are in the Activity log.
+- Security: a `settings.json` that cannot be read signs nobody in (before: the installed password came back and
+  two-step sign-in was off). It is written to the disk before it replaces the old one.
+- The page and the HOWTO say what a backup holds of the password, and that the API token survives a password change.
+- 4K: the sign-in page is larger too, and the row menu is placed by the measured zoom.
+
 ## 1.2.9
 
 - A 4K screen (a window about 2200 px wide or more) shows the page larger, in a wider column.

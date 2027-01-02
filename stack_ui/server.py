@@ -102,18 +102,30 @@ def parse_proxies(text: str) -> list:
     return [ipaddress.ip_network(x.strip(), strict=False) for x in text.split(',') if x.strip()]
 
 
-def new_session() -> tuple[str, str]:
+def new_session(signed_with: str | None = None) -> tuple[str, str] | None:
+    """None when the password changed since signed_with was checked (the change ends every session: this one too)."""
     sid, token = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
     now = time.time()
     with LOGIN_LOCK:
+        if signed_with is not None and current_password_hash(Config.password_hash) != signed_with:
+            return None
         for k in [k for k, (exp, _) in SESSIONS.items() if exp < now]:
             del SESSIONS[k]
         SESSIONS[sid] = (now + SESSION_HOURS * 3600, token)
     return sid, token
 
 
+def settings_check(run):
+    """A password or code that is not right is in the Activity log too, like a wrong sign-in."""
+    try:
+        return run()
+    except auth.Wrong:
+        activity.sign_in('', 'failed', 'wrong current password or code in Settings')
+        raise
+
+
 def password_route(data: dict) -> dict:
-    change_password(data, Config.password_hash)
+    settings_check(lambda: change_password(data, Config.password_hash))
     with LOGIN_LOCK:
         SESSIONS.clear()          # every device signs in again, this one too
     activity.sign_in('', 'ok', 'password changed')
@@ -127,9 +139,10 @@ LOGIN_PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="apple-mobile-web-app-title" content="Stack UI">
 <style>:root{--bg:#17222d;--panel:#1f2d3a;--text:#e8eef3;--muted:#a3b3c2;--line:#34485a;--accent:#2b73d8;--bad:#f26b6b;color-scheme:dark}
 @media (prefers-color-scheme:light){:root{--bg:#f2f5f7;--panel:#fff;--text:#14212c;--muted:#50626f;--line:#d3dde5;--accent:#1f6fd1;--bad:#c93a3a;color-scheme:light}}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+body{margin:0;min-height:calc(100vh / var(--z,1));display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
 form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{margin:0 0 4px;font:600 24px/1.15 Bahnschrift,"DIN Alternate",system-ui,sans-serif}form>img{display:block;width:48px;height:48px;margin:0 0 14px}p{margin:0 0 16px;color:var(--muted);font-size:13px}
+@media (min-width:2200px) and (min-height:1000px){:root{--z:1.25;zoom:var(--z)}}
 #pw+#code,#user+#pw{margin-top:8px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 button{margin-top:12px;background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}@media (pointer:coarse){input{font-size:1rem}}#err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}</style>
 </head><body><form id="f"><img src="/icon.svg" alt=""><h1>Stack UI</h1><p>Compose stacks on this host</p>
@@ -202,7 +215,7 @@ ROUTES = [
     route('GET', 'settings', lambda a, d, q: settings_view(), page_only=True),
     route('POST', 'settings/token', lambda a, d, q: api_token(d), page_only=True),
     route('POST', 'settings/password', lambda a, d, q: password_route(d), page_only=True),
-    route('POST', 'settings/totp', lambda a, d, q: two_step(d), page_only=True),
+    route('POST', 'settings/totp', lambda a, d, q: settings_check(lambda: two_step(d)), page_only=True),
     route('GET', 'operation', lambda a, d, q: operation_route(a, d, q)),
     route('POST', 'operation/cancel', lambda a, d, q: cancel_operation(d)),
     # start / stop / restart of several stacks, one after the other (power_queue)
@@ -373,6 +386,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_stream_headers()
             try:
                 for line in stream.lines(podman_objects.LOG_HEARTBEAT):
+                    if not self.headers.get('Authorization') and self.session() is None:
+                        break                          # signed out, or the password changed
                     self.wfile.write(json_line({'hb': 1} if line is None else {'l': cut_line(line)}))
                 self.wfile.write(json_line({'end': 'the container stopped'}))
             except pa.PodmanError as exc:
@@ -483,7 +498,10 @@ class Handler(BaseHTTPRequestHandler):
         password = password if isinstance(password, str) else ''
         user = body.get('username') if isinstance(body, dict) else ''
         user = user if isinstance(user, str) else ''
-        right = check_password(password, current_password_hash(Config.password_hash))   # always checked: the time says nothing about the name
+        if auth.read_settings() is None:   # a changed password or the two-step key may be in it: not the installed one alone
+            return self.json(503, {'error': 'settings.json cannot be read: delete it on the host, then sign in'})
+        signed_with = current_password_hash(Config.password_hash)
+        right = check_password(password, signed_with)   # always checked: the time says nothing about the name
         if Config.username:
             right = secrets.compare_digest(user.encode('utf-8'), Config.username.encode('utf-8')) and right
         two = bool(totp_secret())
@@ -498,7 +516,10 @@ class Handler(BaseHTTPRequestHandler):
         with LOGIN_LOCK:  # a right password does not count against the address
             if now in FAILURES.get(ip, []):
                 FAILURES[ip].remove(now)
-        sid, _ = new_session()
+        session = new_session(signed_with)
+        if session is None:
+            return self.json(401, {'error': 'the password has just been changed: sign in with the new one'})
+        sid = session[0]
         activity.sign_in(ip, 'ok')
         cookie = f'{COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_HOURS * 3600}{self.secure_cookie()}'
         return self.json(200, {'ok': True}, {'Set-Cookie': cookie})
@@ -547,6 +568,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(401, {'error': 'signed out: reload the page'})
         if not secrets.compare_digest(self.headers.get('X-UI-Token', ''), token):
             return self.json(403, {'error': 'missing or wrong page token: reload the page'})
+        auth.CALLER.id = token
         return self.api(method, path, query, raw)
 
     def api(self, method: str, path: str, query: dict, raw: bytes, source: str = 'page') -> None:

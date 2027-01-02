@@ -85,3 +85,84 @@ class PasswordTest(Base):
     def test_the_api_token_cannot(self):
         token = self.auth.api_token({})['token']
         self.assertEqual(self.change({'Authorization': f'Bearer {token}'}), 403)
+
+    def two_step_on(self):
+        secret = self.auth.two_step({'action': 'start'})['secret']
+        self.patch(self.auth, 'clock', lambda: 1_700_000_010.0)
+        step = 1_700_000_010 // 30
+        self.auth.two_step({'action': 'enable', 'code': self.auth.totp_code(secret, step - 1)})
+        return secret, step
+
+    def test_a_sign_in_that_overlaps_the_change_gets_no_session(self):
+        real = self.ui.check_password
+
+        def changed_meanwhile(password, stored):
+            ok = real(password, stored)
+            self.ui.password_route({'current': OLD, 'new': NEW})
+            return ok
+        self.patch(self.ui, 'check_password', changed_meanwhile)
+        self.assertEqual(self.call('/login', {'password': OLD})[0], 401)
+        self.assertEqual(self.ui.SESSIONS, {})
+
+    def test_parallel_guesses_are_counted_too(self):
+        session = self.sign_in(OLD)
+        real, hold = self.auth.check_password, threading.Event()
+
+        def slow(password, stored):
+            hold.wait(0.5)
+            return real(password, stored)
+        self.patch(self.auth, 'check_password', slow)
+        answers = []
+        threads = [threading.Thread(target=lambda: answers.append(self.change(session, current='wrong')))
+                   for _ in range(12)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(answers), [400] * 5 + [429] * 7)
+
+    def test_guessing_the_code_is_stopped(self):
+        session = self.sign_in(OLD)
+        secret, step = self.two_step_on()
+        for _ in range(5):
+            self.assertEqual(self.change(session, code='000000x'), 400)
+        self.assertEqual(self.change(session, code=self.auth.totp_code(secret, step)), 429)
+
+    def test_guessing_the_code_that_turns_two_step_off_is_stopped(self):
+        session = self.sign_in(OLD)
+        secret, step = self.two_step_on()
+
+        def off(code):
+            return self.call('/api/settings/totp', {'action': 'disable', 'code': code}, session)[0]
+        for _ in range(5):
+            self.assertEqual(off('000000x'), 400)
+        self.assertEqual(off(self.auth.totp_code(secret, step)), 429)
+
+    def test_one_session_s_guesses_do_not_lock_out_another(self):
+        thief, owner = self.sign_in(OLD), self.sign_in(OLD)
+        for _ in range(5):
+            self.change(thief, current='wrong')
+        self.assertEqual(self.change(thief), 429)
+        self.assertEqual(self.change(owner), 200)
+
+    def test_a_wrong_password_in_settings_is_in_the_activity_log(self):
+        session = self.sign_in(OLD)
+        self.change(session, current='wrong')
+        log = self.call('/api/activity', headers=session)[2]
+        self.assertIn('wrong current password or code in Settings', log)
+
+    def test_a_damaged_settings_file_signs_nobody_in(self):
+        self.change(self.sign_in(OLD))
+        self.auth.SETTINGS_FILE.write_bytes(b'')
+        for password in (OLD, NEW):
+            status, _, body = self.call('/login', {'password': password})
+            self.assertEqual(status, 503)
+            self.assertIn('settings', body)
+        self.auth.SETTINGS_FILE.unlink()
+        self.assertIsNotNone(self.sign_in(OLD))
+
+    def test_the_settings_are_on_the_disk_before_they_replace_the_old_ones(self):
+        synced = []
+        self.patch(self.auth.os, 'fsync', synced.append)
+        self.auth.api_token({})
+        self.assertEqual(len(synced), 1)

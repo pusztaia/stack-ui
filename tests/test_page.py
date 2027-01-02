@@ -424,6 +424,16 @@ class LayoutTest(Base):
         # zoom scales vh too: every height of the screen is divided back, or the page overflows it
         self.assertEqual(re.findall(r'(?<!calc\()\b\d+d?vh\b', style), [])
         self.assertIn('innerWidth / z', page)   # the menu is placed in the zoomed page's own pixels
+        # measured, not assumed: browsers differ in whether getBoundingClientRect has the zoom in it
+        self.assertIn('m.getBoundingClientRect().width / m.offsetWidth', page)
+        from stack_ui import server
+        self.assertIn('@media (min-width:2200px) and (min-height:1000px){:root{--z:1.25;zoom:var(--z)}}', server.LOGIN_PAGE)
+
+    def test_what_the_page_says_about_the_password_is_true(self):
+        page = (Path(__file__).resolve().parents[1] / 'stack_ui' / 'page.html').read_text(encoding='utf-8')
+        self.assertNotIn("Not in it: the stacks' folders, the password,", page)
+        self.assertIn('a password changed here and the two-step key', page)
+        self.assertIn('An API token keeps working after a password change', page)
 
     def test_dialogs_confirmations_keyboard_and_screen_reader_support(self):
         for text in (

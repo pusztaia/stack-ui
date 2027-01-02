@@ -1,7 +1,8 @@
 """A backup of the page's own state: its data folder (STACK_UI_DATA) as a .tar.gz, downloaded to the browser or
 saved into a backup folder on the host (STACK_UI_BACKUP_DIR, the last STACK_UI_BACKUP_KEEP of them kept).
 
-What is in it: settings.json (the API token's hash), schedule.json, deployed/ (the files of each stack's last
+What is in it: settings.json (the API token's hash, the two-step key, a password changed in Settings: its hash),
+schedule.json, deployed/ (the files of each stack's last
 deploy) and rollback/ (the rollback points), plus stack-ui-backup.json naming the version and the time. Only
 regular files, read without following a link; half-written leftovers (*.new, *.tmp) stay out. It is taken under
 the one change lock, so it never holds a deploy half way. Restoring is done by hand (docs/HOWTO.md: Backup)."""

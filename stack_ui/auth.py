@@ -20,15 +20,53 @@ SETTINGS_LOCK = threading.Lock()
 clock = time.time          # the tests set the time
 TOTP = {'pending': '', 'used': 0}   # a secret shown but not confirmed yet; the time step of the last code taken
 TOTP_LOCK = threading.Lock()
-WRONG_CURRENT: list[float] = []   # when Settings > Password was given a wrong current password
+ATTEMPTS: dict[str, list[float]] = {}   # session -> when Settings was given a password or code that was not right
+ATTEMPT_LOCK = threading.Lock()
+TRIES, WINDOW = 5, 900
+CALLER = threading.local()   # .id: the session of this request (server.dispatch sets it)
+
+
+class Wrong(ValueError):
+    """A password or code in Settings that is not right."""
+
+
+def count_attempt() -> float:
+    """Counted before it is checked, so parallel guesses count too; forget_attempt() takes a right one back. Per
+    session: a stolen one cannot lock the owner's out."""
+    who, now = getattr(CALLER, 'id', ''), clock()
+    with ATTEMPT_LOCK:
+        for k in [k for k, v in ATTEMPTS.items() if now - v[-1] >= WINDOW]:
+            del ATTEMPTS[k]
+        recent = [t for t in ATTEMPTS.get(who, []) if now - t < WINDOW]
+        if len(recent) >= TRIES:
+            raise Busy('too many attempts: wait 15 minutes')
+        ATTEMPTS[who] = [*recent, now]
+    return now
+
+
+def forget_attempt(at: float) -> None:
+    who = getattr(CALLER, 'id', '')
+    with ATTEMPT_LOCK:
+        left = ATTEMPTS.get(who, [])
+        if at in left:
+            left.remove(at)
+        if not left:
+            ATTEMPTS.pop(who, None)
+
+
+def read_settings() -> dict | None:
+    """The settings; {} without a file; None for a file that is there and cannot be read."""
+    try:
+        data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def load_settings() -> dict:
-    try:
-        data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return read_settings() or {}
 
 
 def write_settings(new: dict) -> None:
@@ -38,6 +76,8 @@ def write_settings(new: dict) -> None:
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as fh:
         json.dump(new, fh)
+        fh.flush()
+        os.fsync(fh.fileno())   # a power cut must not leave an empty file in the old one's place
     os.chmod(tmp, 0o600)
     os.replace(tmp, SETTINGS_FILE)
 
@@ -112,8 +152,10 @@ def two_step(data: dict) -> dict:
         secret, value = '', None
     else:
         raise ValueError('two-step sign-in: nothing to do (it is on or off already: reload the page)')
+    attempt = count_attempt()
     if not use_code(code, secret):
-        raise ValueError('that code is not right: enter the one the app shows now')
+        raise Wrong('that code is not right: enter the one the app shows now')
+    forget_attempt(attempt)
     with SETTINGS_LOCK:
         current = load_settings()
         if value:
@@ -139,15 +181,14 @@ def change_password(data: dict, base: str) -> None:
         raise ValueError('this page has no password')
     if len(new) < 10:
         raise ValueError('the new password needs at least 10 characters')
-    now = clock()
-    WRONG_CURRENT[:] = [t for t in WRONG_CURRENT if now - t < 900]
-    if len(WRONG_CURRENT) >= 5:
-        raise Busy('too many attempts: wait a few minutes')
+    if read_settings() is None:
+        raise ValueError('settings.json cannot be read: delete it on the host')
+    attempt = count_attempt()
     if not check_password(current, current_password_hash(base)):
-        WRONG_CURRENT.append(now)
-        raise ValueError('the current password is not right')
+        raise Wrong('the current password is not right')
     if totp_secret() and not use_code(code):
-        raise ValueError('that code is not right: enter the one the app shows now')
+        raise Wrong('that code is not right: enter the one the app shows now')
+    forget_attempt(attempt)
     hashed = hash_password(new, HASH_ITERATIONS)
     with SETTINGS_LOCK:
         settings = load_settings()
