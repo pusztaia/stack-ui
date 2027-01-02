@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A 4K screen (a window about 2200 px wide or more) shows the page larger, in a wider column.
+
 ## 1.2.8
 
 - *Settings → Password*: change the page's password in the page (current password, and a code with two-step sign-in).

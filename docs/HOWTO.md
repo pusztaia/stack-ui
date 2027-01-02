@@ -52,6 +52,8 @@ The page answers only to the names in `STACK_UI_ALLOWED_HOSTS`: open it by an ad
   Secrets, Settings; *Theme* switches light / dark. On a phone (upright, or on its side) it is a bar at the bottom
   with Stacks, Links, Containers and Health; *More* opens the rest, *Go to* among them. With the keyboard, the first
   Tab offers *Skip to content*.
+- **Large screen:** in a window about 2200 px wide or more (a 4K screen at Windows 150 %) the page is shown a quarter
+  larger, in a wider column.
 - **Go to (Ctrl+K, ⌘K on a Mac):** type part of a view's or a stack's name, or *Check for updates* / *Add stack*;
   the arrows choose, Enter goes.
 - **The stacks list:** each stack says its state in words beside its name (*Running*, *Partly running*, *Stopped*,
