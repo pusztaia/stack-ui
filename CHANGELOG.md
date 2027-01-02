@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.10
 
 - Security: a sign-in that is still running when the password changes gets no session, and open log streams of the
   ended sessions close.
