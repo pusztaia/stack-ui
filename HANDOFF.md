@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2027-01-02, after 1.2.7)
+# Handoff: Stack UI (2027-01-02, after 1.2.8)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -6,14 +6,14 @@ never committed); this file only says where the work stands.
 
 ## Where it stands
 
-- Latest release: **1.2.7** (tag `v1.2.7`, commit `c418b14`, image on ghcr.io, GitHub release marked Latest). Nothing
-  under `## Unreleased`. Since the release `main` has the README update and Dependabot's PyYAML 6.0.5,
-  python-dotenv 1.2.5 (both reach the image with the next release) and ruff 0.17.8; CI green. Only `main` exists. The next release is 1.2.8 (after X.Y.20 comes X.(Y+1).0).
+- Latest release: **1.2.8** (tag `v1.2.8`, commit `18866b2`, image on ghcr.io, GitHub release marked Latest; it also
+  carries PyYAML 6.0.5 and python-dotenv 1.2.5). Nothing under `## Unreleased`. Only `main` exists. The next release
+  is 1.2.9 (after X.Y.20 comes X.(Y+1).0).
 - The owner installs it with `python stacks\stack-ui\install-stack-ui.py`. Their install pins the exact image tag
   (local config): set it to the new version after every release, or the Pi stays on the old one. Not confirmed that
-  the Pi runs 1.2.7.
+  the Pi runs 1.2.8. The owner has turned two-step sign-in on.
 - Untracked: `backup/` (not ours: leave it alone, never commit it).
-- Last runs: 798 tests OK on Windows (35 skipped) and on Linux (`--wsl`, 1 skipped: no QR decoder there); ruff clean.
+- Last runs: 804 tests OK on Windows (35 skipped) and on Linux (`--wsl`, 1 skipped: no QR decoder there); ruff clean.
 - CI: `test.yml` on branch pushes and pull requests, `release.yml` on a tag (it calls `test.yml`), `scan.yml` weekly
   and by hand (`gh workflow run scan.yml`, last run green). `test.yml` extracts the page's script itself ("page
   script syntax"): a change to the `<script>` tag must reach it, the local suite does not run that step.
@@ -24,7 +24,7 @@ never committed); this file only says where the work stands.
 - Docs: `docs/HOWTO.md` is the user guide; the README is a short overview with desktop screenshots
   (`docs/screenshots/`, demo data). A feature change updates the HOWTO.
 
-## 1.2.0 – 1.2.7 (CHANGELOG.md has the list)
+## 1.2.0 – 1.2.8 (CHANGELOG.md has the list)
 
 - 1.2.0: the `.history` link fix and the second UI round. 1.2.1 / 1.2.2: security and review fixes (protected
   containers and secrets, connections per address, size-limited link-safe reads). 1.2.3: confirmations, keyboard,
@@ -45,6 +45,12 @@ never committed); this file only says where the work stands.
 - 1.2.5 / 1.2.6, image: `apt-get upgrade` in the Dockerfile, Python 3.14.11. `.grype.yaml` leaves out the Go stdlib
   inside Debian's `podman-remote` (no release of ours can fix it): remove it when Debian rebuilds podman. A red scan
   means a fix exists: bump the base image digest or just release again.
+
+- 1.2.8, *Settings → Password*: `auth.change_password` keeps the new hash in `settings.json` with `password_base` (the
+  hash the page started with), so a password set on the host replaces it; every session ends; 5 wrong current
+  passwords lock the change for 15 minutes. A forgotten one is set on the host again (the
+  HOWTO), then the container is restarted. Asked and answered: a link on the page cannot start a
+  terminal.
 
 ## In progress: backup of a stack's data (brainstorming, no design doc yet)
 
