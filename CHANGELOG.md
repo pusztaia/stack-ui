@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.9
 
 - A 4K screen (a window about 2200 px wide or more) shows the page larger, in a wider column.
 
