@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A damaged `settings.json` no longer locks you out: a copy written with it (`settings.json.bak`) is read instead.
+
 ## 1.2.10
 
 - Security: a sign-in that is still running when the password changes gets no session, and open log streams of the

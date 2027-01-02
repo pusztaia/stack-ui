@@ -151,9 +151,24 @@ class PasswordTest(Base):
         log = self.call('/api/activity', headers=session)[2]
         self.assertIn('wrong current password or code in Settings', log)
 
-    def test_a_damaged_settings_file_signs_nobody_in(self):
+    def copy(self):
+        return self.auth.SETTINGS_FILE.with_name('settings.json.bak')
+
+    def test_a_damaged_settings_file_is_read_from_its_copy(self):
         self.change(self.sign_in(OLD))
         self.auth.SETTINGS_FILE.write_bytes(b'')
+        self.assertIsNone(self.sign_in(OLD))
+        self.assertIsNotNone(self.sign_in(NEW))
+
+    def test_a_deleted_settings_file_brings_the_installed_password_back(self):
+        self.change(self.sign_in(OLD))
+        self.auth.SETTINGS_FILE.unlink()
+        self.assertIsNotNone(self.sign_in(OLD))
+
+    def test_with_the_copy_damaged_too_nobody_signs_in(self):
+        self.change(self.sign_in(OLD))
+        self.auth.SETTINGS_FILE.write_bytes(b'')
+        self.copy().write_bytes(b'{')
         for password in (OLD, NEW):
             status, _, body = self.call('/login', {'password': password})
             self.assertEqual(status, 503)
@@ -165,4 +180,4 @@ class PasswordTest(Base):
         synced = []
         self.patch(self.auth.os, 'fsync', synced.append)
         self.auth.api_token({})
-        self.assertEqual(len(synced), 1)
+        self.assertEqual(len(synced), 2)   # the file and its copy

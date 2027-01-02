@@ -54,15 +54,25 @@ def forget_attempt(at: float) -> None:
             ATTEMPTS.pop(who, None)
 
 
-def read_settings() -> dict | None:
-    """The settings; {} without a file; None for a file that is there and cannot be read."""
+def settings_copy() -> Path:
+    return SETTINGS_FILE.with_name(f'{SETTINGS_FILE.name}.bak')
+
+
+def _read(path: Path) -> dict | None:
     try:
-        data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        return {}
+        data = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def read_settings() -> dict | None:
+    """The settings; {} without a file (deleting it resets them); a damaged file is read from its copy, and None
+    when that cannot be read either."""
+    if not os.path.lexists(SETTINGS_FILE):
+        return {}
+    data = _read(SETTINGS_FILE)
+    return _read(settings_copy()) if data is None else data
 
 
 def load_settings() -> dict:
@@ -70,16 +80,21 @@ def load_settings() -> dict:
 
 
 def write_settings(new: dict) -> None:
-    """Replace the settings file atomically, 0600 (call with SETTINGS_LOCK held)."""
+    """Replace the settings file, then its copy, each atomically, 0600 (call with SETTINGS_LOCK held)."""
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS_FILE.with_name(f'.{SETTINGS_FILE.name}.tmp')
+    for path in (SETTINGS_FILE, settings_copy()):
+        _write(path, new)
+
+
+def _write(path: Path, new: dict) -> None:
+    tmp = path.with_name(f'.{path.name}.tmp')
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as fh:
         json.dump(new, fh)
         fh.flush()
         os.fsync(fh.fileno())   # a power cut must not leave an empty file in the old one's place
     os.chmod(tmp, 0o600)
-    os.replace(tmp, SETTINGS_FILE)
+    os.replace(tmp, path)
 
 
 def token_hash(token: str) -> str:

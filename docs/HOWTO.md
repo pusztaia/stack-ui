@@ -499,8 +499,9 @@ devices or ports below 1024 — and then remember that this page is as powerful 
   (or delete `password_hash` from `settings.json`, which brings the installed one back) and restart the container; a
   password set on the host replaces the changed one. An API token keeps working: revoke it if someone else may have
   been signed in. Five wrong passwords or codes in *Settings* stop that session's tries for 15 minutes.
-- **A damaged `settings.json`** (it cannot be read): nobody can sign in, so that an old password does not come back.
-  Delete the file on the host (or restore it from a backup) and restart the container.
+- **A damaged `settings.json`** (it cannot be read): the page reads its copy, `settings.json.bak`, written with it. With
+  both damaged nobody can sign in, so that an old password does not come back: delete `settings.json` on the host (the
+  installed password then signs in) or restore it from a backup. After a hand edit of the file, delete the copy too.
 - **Two-step sign-in** (*Settings*, with a password set): signing in also takes the 6-digit code of an authenticator
   app (RFC 6238). Set it up by scanning the QR code (or with the key shown, or on the phone itself with the link),
   then confirm with one code. A lost phone: remove the `totp_secret` line
@@ -547,7 +548,7 @@ The page keeps its own state in its data folder (`STACK_UI_DATA`, `/data` in the
 
 | | |
 |---|---|
-| `settings.json` | the API token's hash |
+| `settings.json`, `settings.json.bak` | the API token's hash, the two-step key, a changed password's hash; the copy is read when the file is damaged (a backup holds the file only) |
 | `schedule.json` | the daily check: its time, the stacks switched to *Automatic update*, the hashes of each stack's files as last deployed from the page, the image versions that failed, the last runs |
 | `activity.jsonl`, `activity-watch.json` | the Activity log (the newest 2000 entries), and what its watcher saw last |
 | `deployed/<stack>/` | the files of each stack's last deploy (*Differs*, the *Diff* tab) |
