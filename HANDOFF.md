@@ -1,4 +1,4 @@
-# Handoff: Stack UI (2027-01-01, after 1.2.7)
+# Handoff: Stack UI (2027-01-02, after 1.2.7)
 
 State for the next session. CLAUDE.md has the rules (Hungarian answers, English repository, commit / push / tag /
 release only on the owner's word, no Claude attribution, never test against the real Pi or Podman, `stacks/` is
@@ -7,7 +7,8 @@ never committed); this file only says where the work stands.
 ## Where it stands
 
 - Latest release: **1.2.7** (tag `v1.2.7`, commit `c418b14`, image on ghcr.io, GitHub release marked Latest). Nothing
-  under `## Unreleased`. Only `main` exists. The next release is 1.2.8 (after X.Y.20 comes X.(Y+1).0).
+  under `## Unreleased`. Since the release `main` has the README update and Dependabot's PyYAML 6.0.5,
+  python-dotenv 1.2.5 (both reach the image with the next release) and ruff 0.17.8; CI green. Only `main` exists. The next release is 1.2.8 (after X.Y.20 comes X.(Y+1).0).
 - The owner installs it with `python stacks\stack-ui\install-stack-ui.py`. Their install pins the exact image tag
   (local config): set it to the new version after every release, or the Pi stays on the old one. Not confirmed that
   the Pi runs 1.2.7.
@@ -18,8 +19,8 @@ never committed); this file only says where the work stands.
   script syntax"): a change to the `<script>` tag must reach it, the local suite does not run that step.
 - GitHub: Dependabot security updates and CodeQL (default setup) are on. Open CodeQL alerts in the app code, judged
   false positives or intended: `js/xss-through-dom` (the editor's highlighter escapes), clear-text logging in
-  `tools/install-pi.py`, clear-text storage in `rollback.py`; the many in `tests/` are test data. Three Dependabot
-  PRs are open (pyyaml, ruff, python-dotenv): merging is the owner's word.
+  `tools/install-pi.py`, clear-text storage in `rollback.py`; the many in `tests/` are test data. No open PR or
+  issue, no Dependabot alert; merging a Dependabot PR (squash) is the owner's word.
 - Docs: `docs/HOWTO.md` is the user guide; the README is a short overview with desktop screenshots
   (`docs/screenshots/`, demo data). A feature change updates the HOWTO.
 
