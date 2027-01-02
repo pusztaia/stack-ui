@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.8
 
 - *Settings → Password*: change the page's password in the page (current password, and a code with two-step sign-in).
   Every device then signs in again. A password set on the host afterwards replaces it.
